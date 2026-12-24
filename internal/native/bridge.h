@@ -1,0 +1,81 @@
+#ifndef WB_BRIDGE_H
+#define WB_BRIDGE_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#define WB_ABI_VERSION 1
+#define WB_MAX_PAYLOAD (16u << 20)
+#define WB_MAX_FIELDS 4096u
+#define WB_MAX_DEPTH 32u
+#define WB_MAX_TEXT 4096u
+#define WB_MAX_LAYERS 256u
+#define WB_MAX_PROTOCOLS 64u
+#define WB_MAX_HEURISTICS 16u
+
+enum { WB_OK, WB_REJECT, WB_INVALID, WB_CALLBACK, WB_FAILURE };
+enum { WB_NONE, WB_BOOL, WB_U8, WB_U16, WB_U32, WB_U64, WB_I8, WB_I16,
+       WB_I32, WB_I64, WB_STRING, WB_CSTRING, WB_BYTES };
+enum { WB_DEFAULT, WB_BIG, WB_LITTLE, WB_UTF8, WB_ASCII };
+enum { WB_BASE_NONE, WB_DEC, WB_HEX };
+enum { WB_UINT, WB_STR };
+
+typedef struct {
+    uint32_t id;
+    char *name, *filter, *blurb;
+    uint16_t kind;
+    uint8_t display, encoding;
+} wb_field;
+
+typedef struct {
+    char *table, *key;
+    uint32_t number;
+    uint8_t kind;
+} wb_binding;
+
+typedef struct {
+    char *parent, *name;
+    bool enabled;
+} wb_heuristic;
+
+typedef struct {
+    char *name, *short_name, *filter;
+    uint32_t field_count, binding_count, heuristic_count;
+    wb_field *fields;
+    wb_binding *bindings;
+    wb_heuristic *heuristics;
+} wb_protocol;
+
+typedef struct {
+    uint32_t version, count;
+    wb_protocol *protocols;
+} wb_registry;
+
+typedef struct {
+    const uint8_t *data;
+    const char *src, *dst, *string_selector;
+    uint32_t number, captured, reported, src_port, dst_port, selector;
+    int32_t buffer_offset;
+    bool has_ports, visited;
+    uint32_t layer_count;
+    const char *layers[WB_MAX_LAYERS];
+} wb_packet;
+
+// Preorder: depth 1 is a direct child of the protocol. slot indexes fields.
+typedef struct {
+    uint32_t slot, offset, length, depth;
+} wb_item;
+
+typedef struct {
+    uint32_t consumed, count;
+    char *protocol, *info;
+    wb_item *fields;
+} wb_result;
+
+bool wb_validate(const wb_protocol *, const wb_packet *, const wb_result *);
+int wb_freeze(wb_registry *);
+int wb_dispatch(uint32_t, int32_t, wb_packet *, wb_result *);
+int wb_reset(void);
+void wb_release(wb_result *);
+
+#endif
