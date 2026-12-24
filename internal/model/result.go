@@ -69,8 +69,8 @@ func (fields Fields) walk(nodes []ResultField, data []byte, depth int, remaining
 		if f.Offset < 0 || f.Offset > len(data) || f.Length < 0 || f.Length > len(data)-f.Offset {
 			return fmt.Errorf("field %d outside captured data", f.ID)
 		}
-		if !validRange(t, data[f.Offset:f.Offset+f.Length]) {
-			return fmt.Errorf("field %d has invalid width or terminator", f.ID)
+		if !validField(t, &f, data[f.Offset:f.Offset+f.Length]) {
+			return fmt.Errorf("field %d has invalid value or range", f.ID)
 		}
 		if len(f.Children) != 0 {
 			if err := fields.walk(f.Children, data, depth+1, remaining); err != nil {
@@ -89,9 +89,15 @@ func validRange(t FieldType, data []byte) bool {
 		return len(data) == 1
 	case FieldInt16, FieldUint16:
 		return len(data) == 2
-	case FieldInt32, FieldUint32:
+	case FieldIPv6:
+		return len(data) == 16
+	case FieldMAC:
+		return len(data) == 6
+	case FieldTime:
+		return len(data) == 4 || len(data) == 8
+	case FieldInt32, FieldUint32, FieldIPv4, FieldFloat:
 		return len(data) == 4
-	case FieldInt64, FieldUint64:
+	case FieldInt64, FieldUint64, FieldDouble:
 		return len(data) == 8
 	case FieldCString:
 		return len(data) != 0 && bytes.IndexByte(data, 0) == len(data)-1

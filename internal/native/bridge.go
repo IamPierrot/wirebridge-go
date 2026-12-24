@@ -10,6 +10,8 @@ package native
 import "C"
 
 import (
+	"maps"
+	"slices"
 	"unsafe"
 
 	"github.com/IamPierrot/wirebridge-go/internal/model"
@@ -48,7 +50,16 @@ func snapshot(out *C.wb_registry, specs []model.ProtocolSpec) {
 		for j, f := range spec.Fields {
 			slots[i][f.ID] = uint32(j)
 			fields[j] = C.wb_field{id: C.uint32_t(f.ID), name: C.CString(f.Name), filter: C.CString(f.Filter),
-				blurb: C.CString(f.Blurb), kind: C.uint16_t(f.Type), display: C.uint8_t(f.Display), encoding: C.uint8_t(f.Encoding)}
+				blurb: C.CString(f.Blurb), kind: C.uint16_t(f.Type), display: C.uint8_t(f.Display), encoding: C.uint8_t(f.Encoding),
+				bitmask: C.uint64_t(f.Bitmask), group: C.uint8_t(f.Group), severity: C.uint8_t(f.Severity)}
+			if len(f.Values) != 0 {
+				fields[j].values = allocate[C.wb_label](len(f.Values))
+				fields[j].value_count = C.uint32_t(len(f.Values))
+				labels := unsafe.Slice(fields[j].values, len(f.Values))
+				for k, n := range slices.Sorted(maps.Keys(f.Values)) {
+					labels[k] = C.wb_label{number: C.uint64_t(n), label: C.CString(f.Values[n])}
+				}
+			}
 		}
 		p.bindings = allocate[C.wb_binding](len(spec.Bindings))
 		p.binding_count = C.uint32_t(len(spec.Bindings))
@@ -65,26 +76,55 @@ func snapshot(out *C.wb_registry, specs []model.ProtocolSpec) {
 	}
 }
 
-func itemCount(fields []model.ResultField) int {
-	n := len(fields)
+type batchSize struct {
+	items, bytes int
+}
+
+func needsValue(f *model.ResultField) bool {
+	return f.Value != (model.Value{}) || f.Generated || f.BitLength != 0
+}
+
+func (s *batchSize) count(fields []model.ResultField) {
+	s.items += len(fields)
 	for i := range fields {
-		if children := fields[i].Children; len(children) != 0 {
-			n += itemCount(children)
+		f := &fields[i]
+		if needsValue(f) {
+			s.bytes += len(model.ValueData(f.Value)) + 1
+		}
+		if len(f.Children) != 0 {
+			s.count(f.Children)
 		}
 	}
-	return n
+}
+
+type batchWriter struct {
+	items  []C.wb_item
+	values []C.wb_value
+	data   []byte
+	ids    map[model.FieldID]uint32
 }
 
 // The registry has already checked membership, depth, bounds and total count.
-func flatten(dst []C.wb_item, fields []model.ResultField, ids map[model.FieldID]uint32, depth C.uint32_t) []C.wb_item {
-	for _, f := range fields {
-		dst[0] = C.wb_item{slot: C.uint32_t(ids[f.ID]), offset: C.uint32_t(f.Offset), length: C.uint32_t(f.Length), depth: depth}
-		dst = dst[1:]
+func (w *batchWriter) flatten(fields []model.ResultField, depth C.uint32_t) {
+	for i := range fields {
+		f := &fields[i]
+		w.items[0] = C.wb_item{slot: C.uint32_t(w.ids[f.ID]), offset: C.uint32_t(f.Offset), length: C.uint32_t(f.Length), depth: depth}
+		w.items = w.items[1:]
+		if w.values != nil {
+			if needsValue(f) {
+				kind, number, nanos := model.ValueParts(f.Value)
+				n := copy(w.data, model.ValueData(f.Value))
+				w.values[0] = C.wb_value{kind: C.uint16_t(kind), number: C.uint64_t(number), nanos: C.uint32_t(nanos),
+					generated: C.bool(f.Generated), bit_offset: C.uint8_t(f.BitOffset), bit_length: C.uint8_t(f.BitLength),
+					data: (*C.char)(unsafe.Pointer(&w.data[0])), size: C.uint32_t(n)}
+				w.data = w.data[n+1:] // calloc supplies the terminator.
+			}
+			w.values = w.values[1:]
+		}
 		if len(f.Children) > 0 {
-			dst = flatten(dst, f.Children, ids, depth+1)
+			w.flatten(f.Children, depth+1)
 		}
 	}
-	return dst
 }
 
 func batch(out *C.wb_result, id int, result model.Result) {
@@ -97,8 +137,17 @@ func batch(out *C.wb_result, id int, result model.Result) {
 			out.info = C.CString(result.Info)
 		}
 	}
-	n := itemCount(result.Fields)
-	out.fields = allocate[C.wb_item](n)
-	out.count = C.uint32_t(n)
-	flatten(unsafe.Slice(out.fields, n), result.Fields, slots[id], 1)
+	var s batchSize
+	s.count(result.Fields)
+	out.fields = allocate[C.wb_item](s.items)
+	out.count = C.uint32_t(s.items)
+	w := batchWriter{items: unsafe.Slice(out.fields, s.items), ids: slots[id]}
+	if s.bytes != 0 {
+		header := s.items * C.sizeof_wb_value
+		p := allocate[byte](header + s.bytes)
+		out.values = (*C.wb_value)(unsafe.Pointer(p))
+		w.values = unsafe.Slice(out.values, s.items)
+		w.data = unsafe.Slice(p, header+s.bytes)[header:]
+	}
+	w.flatten(result.Fields, 1)
 }

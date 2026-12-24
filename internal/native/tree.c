@@ -11,9 +11,13 @@ void wb_apply(const wb_context *ctx, const wb_result *result, tvbuff_t *tvb,
         parents[1] = proto_item_add_subtree(root, ctx->ett);
         for (uint32_t i = 0; i < result->count; i++) {
             const wb_item *item = &result->fields[i];
-            const wb_handle *field = &ctx->fields[item->slot];
-            proto_item *node = proto_tree_add_item(parents[item->depth], field->hf, tvb,
-                                                   item->offset, item->length, field->encoding);
+            wb_handle *field = &ctx->fields[item->slot];
+            const wb_value *value = result->values ? &result->values[i] : NULL;
+            proto_item *node = wb_add_value(parents[item->depth], pi, tvb, field,
+                                             &ctx->spec->fields[item->slot], item, value);
+            if (value && value->generated) {
+                PROTO_ITEM_SET_GENERATED(node);
+            }
             if (i + 1 < result->count && result->fields[i + 1].depth > item->depth) {
                 parents[item->depth + 1] = proto_item_add_subtree(node, field->ett);
             }

@@ -32,6 +32,14 @@ const (
 	FieldString
 	FieldCString
 	FieldBytes
+	FieldIPv4
+	FieldIPv6
+	FieldMAC
+	FieldFloat
+	FieldDouble
+	FieldTime
+	FieldBits
+	FieldExpert
 )
 
 type Display uint8
@@ -77,6 +85,10 @@ type FieldSpec struct {
 	Display  Display
 	Encoding Encoding
 	Blurb    string
+	Bitmask  uint64
+	Values   map[uint64]string
+	Group    ExpertGroup
+	Severity ExpertSeverity
 }
 
 // Binding selects a dissector table entry, not a display filter expression.
@@ -130,12 +142,17 @@ type Packet struct {
 }
 
 // ResultField describes a range relative to Packet.Data, even for children.
-// FieldCString lengths include the terminating NUL.
+// Wire FieldCString lengths include the terminating NUL. With an explicit
+// Value, Offset and Length describe only the bytes to highlight.
 type ResultField struct {
-	ID       FieldID
-	Offset   int
-	Length   int
-	Children []ResultField
+	ID        FieldID
+	Offset    int
+	Length    int
+	Children  []ResultField
+	Value     Value
+	Generated bool
+	BitOffset uint8 // FieldBits only: MSB-first offset in the first byte.
+	BitLength uint8 // FieldBits only: 1..64, spanning exactly Length bytes.
 }
 
 // DesegmentOneMoreSegment asks TCP for another segment when the PDU length is unknown.

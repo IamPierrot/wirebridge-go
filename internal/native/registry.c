@@ -5,46 +5,6 @@ static wb_registry registry;
 static wb_context contexts[WB_MAX_PROTOCOLS];
 static bool started, bound;
 
-static bool map_field(const wb_field *f, wb_handle *h, hf_register_info *entry)
-{
-    static const enum ftenum types[] = {
-        [WB_NONE] = FT_NONE, [WB_BOOL] = FT_BOOLEAN,
-        [WB_U8] = FT_UINT8, [WB_U16] = FT_UINT16, [WB_U32] = FT_UINT32, [WB_U64] = FT_UINT64,
-        [WB_I8] = FT_INT8, [WB_I16] = FT_INT16, [WB_I32] = FT_INT32, [WB_I64] = FT_INT64,
-        [WB_STRING] = FT_STRING, [WB_CSTRING] = FT_STRINGZ, [WB_BYTES] = FT_BYTES,
-    };
-    if (f->kind >= G_N_ELEMENTS(types) || f->display > WB_HEX ||
-        proto_registrar_get_byname(f->filter)) {
-        return false;
-    }
-    int display = BASE_NONE;
-    unsigned encoding = ENC_NA;
-    if (f->kind >= WB_BOOL && f->kind <= WB_I64) {
-        if (f->encoding > WB_LITTLE || (f->kind >= WB_I8 && f->display == WB_HEX) ||
-            (f->kind == WB_BOOL && f->display != WB_BASE_NONE)) {
-            return false;
-        }
-        encoding = f->encoding == WB_LITTLE ? ENC_LITTLE_ENDIAN : ENC_BIG_ENDIAN;
-        if (f->kind != WB_BOOL) {
-            display = f->display == WB_HEX ? BASE_HEX : BASE_DEC;
-        }
-    } else if (f->display != WB_BASE_NONE) {
-        return false;
-    } else if (f->kind == WB_STRING || f->kind == WB_CSTRING) {
-        if (f->encoding != WB_DEFAULT && f->encoding != WB_UTF8 && f->encoding != WB_ASCII) {
-            return false;
-        }
-        encoding = f->encoding == WB_ASCII ? ENC_ASCII : ENC_UTF_8;
-    } else if (f->encoding != WB_DEFAULT) {
-        return false;
-    }
-    *h = (wb_handle){ .hf = -1, .ett = -1, .encoding = encoding };
-    *entry = (hf_register_info){ &h->hf, {
-        f->name, f->filter, types[f->kind], display, NULL, 0, *f->blurb ? f->blurb : NULL, HFILL
-    }};
-    return true;
-}
-
 static bool register_spec(wb_context *ctx, const wb_protocol *spec, uint32_t id)
 {
     if (proto_get_id_by_filter_name(spec->filter) != -1 || proto_get_id_by_short_name(spec->short_name) != -1 ||
@@ -61,25 +21,9 @@ static bool register_spec(wb_context *ctx, const wb_protocol *spec, uint32_t id)
         }
     }
     *ctx = (wb_context){ .id = id, .ett = -1 };
-    ctx->fields = g_new(wb_handle, spec->field_count);
-    ctx->registration = g_new(hf_register_info, spec->field_count);
-    int **subtrees = g_new(int *, spec->field_count + 1);
-    subtrees[0] = &ctx->ett;
-    for (uint32_t i = 0; i < spec->field_count; i++) {
-        if (!map_field(&spec->fields[i], &ctx->fields[i], &ctx->registration[i])) {
-            g_free(ctx->fields);
-            g_free(ctx->registration);
-            g_free(subtrees);
-            return false;
-        }
-        subtrees[i + 1] = &ctx->fields[i].ett;
+    if (!wb_register_fields(ctx, spec)) {
+        return false;
     }
-    ctx->proto = proto_register_protocol(spec->name, spec->short_name, spec->filter);
-    if (spec->field_count) {
-        proto_register_field_array(ctx->proto, ctx->registration, (int)spec->field_count);
-    }
-    proto_register_subtree_array(subtrees, (int)spec->field_count + 1);
-    g_free(subtrees);
     ctx->spec = spec;
     return true;
 }

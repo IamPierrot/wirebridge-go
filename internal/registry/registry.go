@@ -4,6 +4,7 @@ package registry
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -46,6 +47,9 @@ func Reset() { plugins.reset() }
 
 func cloneSpec(s model.ProtocolSpec) model.ProtocolSpec {
 	s.Fields = slices.Clone(s.Fields)
+	for i := range s.Fields {
+		s.Fields[i].Values = maps.Clone(s.Fields[i].Values)
+	}
 	s.Bindings = slices.Clone(s.Bindings)
 	s.Heuristics = slices.Clone(s.Heuristics)
 	return s
