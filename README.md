@@ -135,6 +135,12 @@ Open the capture in Wireshark and try the display filter `wbdemo.seq == 7`.
 
 Bug reports and pull requests are welcome. See [GitHub Issues](https://github.com/IamPierrot/wirebridge-go/issues).
 
+## Acknowledgments
+
+Inspired by [Wirego](https://github.com/quarkslab/wirego)
+by Quarkslab (thanks sir). Unlike Wirego, WireBridge runs Go dissectors
+directly inside Wireshark through CGO.
+
 ## License
 
 [MIT](LICENSE). Compiled plugins are also subject to the license terms of the Wireshark libraries they link against.
