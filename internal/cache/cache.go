@@ -1,0 +1,150 @@
+// Package cache memoizes validated results for one protocol and generation.
+package cache
+
+import (
+	"container/list"
+	"hash/maphash"
+	"slices"
+	"strings"
+	"sync"
+	"unsafe"
+
+	"github.com/IamPierrot/wirebridge-go/internal/model"
+)
+
+// identity contains the comparable packet inputs. CapturedLength equals len(data).
+type identity struct {
+	number, srcPort, dstPort, selector uint32
+	src, dst, stringSelector           string
+	reported, offset                   int
+	hasPorts, visited                  bool
+}
+
+type entry struct {
+	key    uint64
+	id     identity
+	data   []byte
+	layers []string
+	result model.Result
+	size   int
+}
+
+// Cache uses an LRU list and a fingerprint index. A hash is never sufficient
+// for a hit: compare all inputs, including the entire source buffer.
+type Cache struct {
+	policy model.CachePolicy
+	seed   maphash.Seed
+	mu     sync.Mutex
+	index  map[uint64]*list.Element
+	lru    list.List
+	bytes  int
+}
+
+func New(policy model.CachePolicy) *Cache {
+	if !policy.Enabled {
+		return nil
+	}
+	return &Cache{policy: policy, seed: maphash.MakeSeed(), index: make(map[uint64]*list.Element)}
+}
+
+// Dissect runs decode outside the cache lock. Only validated, successful
+// responses are memoized. The caller has already checked packet bounds.
+func (c *Cache) Dissect(p model.Packet, decode func(model.Packet) (model.Result, error)) (model.Result, error) {
+	if c == nil || p.Number == 0 || p.BufferOffset < 0 || len(p.Data) == 0 || len(p.Data) > c.policy.MaxBytes {
+		return decode(p)
+	}
+	id := identity{p.Number, p.SrcPort, p.DstPort, p.Selector, p.Src, p.Dst, p.StringSelector,
+		p.ReportedLength, p.BufferOffset, p.HasPorts, p.Visited}
+	var h maphash.Hash
+	h.SetSeed(c.seed)
+	maphash.WriteComparable(&h, id)
+	for _, layer := range p.Layers {
+		h.WriteString(layer)
+		h.WriteByte(0)
+	}
+	h.Write(p.Data)
+	key := h.Sum64()
+	if hit := c.lookup(key, id, p); hit != nil {
+		return cloneResult(hit.result), nil
+	}
+	r, err := decode(p)
+	if err != nil {
+		return model.Result{}, err
+	}
+	// Count owned values, slice elements and string contents, excluding Go
+	// allocator and map bookkeeping. Inputs and validated trees are bounded.
+	size := int(unsafe.Sizeof(entry{})+unsafe.Sizeof(list.Element{})) + len(p.Data) +
+		len(id.src) + len(id.dst) + len(id.stringSelector) + len(p.Layers)*int(unsafe.Sizeof("")) +
+		len(r.Protocol) + len(r.Info) + fieldBytes(r.Fields)
+	for _, layer := range p.Layers {
+		size += len(layer)
+	}
+	if size <= c.policy.MaxBytes {
+		id.src = strings.Clone(id.src)
+		id.dst = strings.Clone(id.dst)
+		id.stringSelector = strings.Clone(id.stringSelector)
+		layers := make([]string, len(p.Layers))
+		for i, layer := range p.Layers {
+			layers[i] = strings.Clone(layer)
+		}
+		c.insert(&entry{key, id, slices.Clone(p.Data), layers, cloneResult(r), size})
+	}
+	return r, nil
+}
+
+func (c *Cache) lookup(key uint64, id identity, p model.Packet) *entry {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if el := c.index[key]; el != nil {
+		e := el.Value.(*entry)
+		if e.id == id && slices.Equal(e.layers, p.Layers) && slices.Equal(e.data, p.Data) {
+			c.lru.MoveToFront(el)
+			return e
+		}
+	}
+	return nil
+}
+
+func (c *Cache) insert(e *entry) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if old := c.index[e.key]; old != nil {
+		c.remove(old)
+	}
+	for c.lru.Len() >= c.policy.MaxEntries || e.size > c.policy.MaxBytes-c.bytes {
+		c.remove(c.lru.Back())
+	}
+	c.index[e.key] = c.lru.PushFront(e)
+	c.bytes += e.size
+}
+
+func (c *Cache) remove(el *list.Element) {
+	e := c.lru.Remove(el).(*entry)
+	delete(c.index, e.key)
+	c.bytes -= e.size
+}
+
+func fieldBytes(fields []model.ResultField) int {
+	n := len(fields) * int(unsafe.Sizeof(model.ResultField{}))
+	for _, f := range fields {
+		if len(f.Children) > 0 {
+			n += fieldBytes(f.Children)
+		}
+	}
+	return n
+}
+
+func cloneResult(r model.Result) model.Result {
+	r.Protocol = strings.Clone(r.Protocol)
+	r.Info = strings.Clone(r.Info)
+	r.Fields = cloneFields(r.Fields)
+	return r
+}
+
+func cloneFields(fields []model.ResultField) []model.ResultField {
+	out := slices.Clone(fields)
+	for i := range out {
+		out[i].Children = cloneFields(out[i].Children)
+	}
+	return out
+}

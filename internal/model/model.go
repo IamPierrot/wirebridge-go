@@ -1,0 +1,147 @@
+// Package model defines the Go-facing data exchanged with the plugin runtime.
+package model
+
+// Limits shared with the native bridge. Depth counts the first field as one.
+const (
+	MaxPayload    = 16 << 20
+	MaxFields     = 4096
+	MaxDepth      = 32
+	MaxString     = 4096
+	MaxProtocols  = 64
+	MaxHeuristics = 16
+	MaxLayers     = 256
+)
+
+// FieldID is unique within a protocol, not across the plugin.
+type FieldID uint32
+
+// FieldType describes how to decode a range of the supplied buffer.
+type FieldType uint16
+
+const (
+	FieldNone FieldType = iota
+	FieldBool
+	FieldUint8
+	FieldUint16
+	FieldUint32
+	FieldUint64
+	FieldInt8
+	FieldInt16
+	FieldInt32
+	FieldInt64
+	FieldString
+	FieldCString
+	FieldBytes
+)
+
+type Display uint8
+
+const (
+	DisplayNone Display = iota
+	DisplayDecimal
+	DisplayHex
+)
+
+type Encoding uint8
+
+const (
+	EncodingDefault Encoding = iota
+	EncodingBigEndian
+	EncodingLittleEndian
+	EncodingUTF8
+	EncodingASCII
+)
+
+type BindingKind uint8
+
+const (
+	BindingUint BindingKind = iota
+	BindingString
+)
+
+// CachePolicy opts deterministic callbacks into per-protocol memoization.
+// Both limits must be positive when enabled. Hits skip the callback entirely.
+type CachePolicy struct {
+	Enabled    bool
+	MaxEntries int
+	MaxBytes   int
+}
+
+// FieldSpec registers one filterable field. Filter includes the protocol prefix.
+type FieldSpec struct {
+	ID       FieldID
+	Name     string
+	Filter   string
+	Type     FieldType
+	Display  Display
+	Encoding Encoding
+	Blurb    string
+}
+
+// Binding selects a dissector table entry, not a display filter expression.
+type Binding struct {
+	Table  string
+	Kind   BindingKind
+	Uint   uint32
+	String string
+}
+
+// HeuristicBinding names a predicate on a parent protocol. A match triggers Dissect.
+type HeuristicBinding struct {
+	Parent  string
+	Name    string
+	Enabled bool
+	Match   func(Packet) (bool, error)
+}
+
+// ProtocolSpec describes a dissector. Setup runs once before native registration.
+// Callbacks must not call EPAN or depend on packet order or a single pass.
+type ProtocolSpec struct {
+	Name       string
+	ShortName  string
+	Filter     string
+	Fields     []FieldSpec
+	Bindings   []Binding
+	Heuristics []HeuristicBinding
+	Setup      func() error
+	Dissect    func(Packet) (Result, error)
+	Cache      CachePolicy
+}
+
+// Packet is a Go-owned snapshot. Treat Data and Layers as read-only. Only Data,
+// never ReportedLength, determines which bytes are available for parsing.
+type Packet struct {
+	Number         uint32
+	Src            string
+	Dst            string
+	SrcPort        uint32
+	DstPort        uint32
+	HasPorts       bool
+	Layers         []string
+	CapturedLength int
+	ReportedLength int
+	Visited        bool
+	Data           []byte
+	BufferOffset   int // Negative when the source range is unknown (cache bypass).
+	Selector       uint32
+	StringSelector string
+}
+
+// ResultField describes a range relative to Packet.Data, even for children.
+// FieldCString lengths include the terminating NUL.
+type ResultField struct {
+	ID       FieldID
+	Offset   int
+	Length   int
+	Children []ResultField
+}
+
+// Result rejects the packet by default. Acceptance consumes at least one byte.
+// Empty Protocol uses ShortName; empty Info leaves the existing column alone.
+type Result struct {
+	Accepted bool
+	Consumed int
+	Protocol string
+	Info     string
+	Fields   []ResultField
+}
