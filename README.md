@@ -19,7 +19,14 @@ If `pkg-config` cannot find `wireshark`, install matching development files and 
 
 ## Build and load
 
-In an existing Go module, use `go get github.com/IamPierrot/wirebridge-go@51093d54125d` to try the tested revision before the first release. For a local checkout, see the [independent consumer](examples/external-consumer/go.mod) and its `replace` directive. Start from [minimal](examples/minimal/main.go) or [MMT](examples/mmt/main.go).
+Start from [minimal](examples/minimal/main.go) or [MMT](examples/mmt/main.go). In your consumer module, install the [Go SDK beta](https://github.com/IamPierrot/wirebridge-go/releases/tag/v0.1.0-beta.1) and build from the directory containing `package main`:
+
+```sh
+go get github.com/IamPierrot/wirebridge-go@v0.1.0-beta.1
+CGO_ENABLED=1 go build -buildmode=c-shared -o minimal.so .
+```
+
+If `wb.Register` or `wb.ProtocolSpec` is undefined, run `go list -m github.com/IamPierrot/wirebridge-go`. The initial revision `85ab39af2702` contained package documentation only. The command above upgrades it. If the output shows `=>`, check whether a `go.mod` or `go.work` replacement points at an old checkout. The [independent consumer](examples/external-consumer/go.mod) uses a local replacement for development only.
 
 ```text
 Go init → Register → native EPAN plugin

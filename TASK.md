@@ -6,7 +6,7 @@ Build a native SDK with user-facing feature parity with the Wirego dissector fra
 
 ```bash
 go mod init example.com/my-dissectour
-go get github.com/IamPierrot/wirebridge-go
+go get github.com/IamPierrot/wirebridge-go@v0.1.0-beta.1
 CGO_ENABLED=1 go build -buildmode=c-shared -o my-dissector.so .
 ```
 
@@ -318,7 +318,7 @@ func main() {}
 - [x] Have CI verify plugin dynamic exports, dynamic dependencies without libzmq, and external consumer Go module builds without user-side C/CMake. Document target ABI checks and missing/incorrect dependency errors.
 - [x] Document verified Arch/Debian/Fedora packages, locate installation paths using tshark -G folders, and explain binary compatibility, restart workflow, and debugging with nm/readelf/ldd/tshark stderr.
 - [x] Create minimal, MMT, heuristic, nested, and external-consumer examples. README must cover go get + go build, include a conceptual diagram, link API docs, and explain known limitations.
-- [ ] Tag SDK releases after tests pass. Label published binary artifacts (if any) with OS/architecture/Wireshark ABI. Do not claim that one .so works with every Wireshark version.
+- [x] Published [v0.1.0-beta.1](https://github.com/IamPierrot/wirebridge-go/releases/tag/v0.1.0-beta.1) from the reviewed `main` commit `6f599de0bdbe` after GCC and Clang CI passed. Verified an upgrade from `85ab39af2702` and loaded the resulting plugin in TShark. No binary artifacts published.
 
 ## 10. Extensions Beyond Wirego Parity (P3)
 
