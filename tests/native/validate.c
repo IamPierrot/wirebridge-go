@@ -64,6 +64,89 @@ static void check_types(void)
     assert(!wb_validate(&spec, &p, &r));
 }
 
+static void check_values(void)
+{
+    const uint8_t data[9] = {0};
+    wb_packet p = {.data = data, .captured = sizeof data};
+    wb_field field = {.kind = WB_U8};
+    wb_protocol spec = {.fields = &field, .field_count = 1};
+    wb_item items[] = {{.depth = 1}, {.depth = 2}};
+    wb_value values[] = {{.kind = WB_U64, .number = 255, .generated = true}, {0}};
+    wb_result r = {.consumed = 1, .fields = items, .values = values, .count = 1};
+    assert(wb_validate(&spec, &p, &r));
+    values[0].number++;
+    assert(!wb_validate(&spec, &p, &r));
+    values[0].kind = WB_I64;
+    values[0].number = 0;
+    assert(!wb_validate(&spec, &p, &r));
+    field.kind = WB_BITS;
+    items[0].length = 9;
+    values[0] = (wb_value){.bit_offset = 7, .bit_length = 64};
+    assert(wb_validate(&spec, &p, &r));
+    values[0].bit_offset = 8;
+    assert(!wb_validate(&spec, &p, &r));
+    values[0].bit_offset = 0;
+    assert(!wb_validate(&spec, &p, &r));
+    field.kind = WB_EXPERT;
+    values[0] = (wb_value){.kind = WB_EXPERT, .data = "warning", .size = 7};
+    assert(wb_validate(&spec, &p, &r));
+    r.count++;
+    assert(!wb_validate(&spec, &p, &r));
+    r.count--;
+    values[0].size--;
+    assert(!wb_validate(&spec, &p, &r));
+    field.kind = WB_IPV6;
+    values[0] = (wb_value){.kind = WB_IPV6, .size = 16};
+    assert(!wb_validate(&spec, &p, &r));
+    field.kind = WB_TIME;
+    values[0] = (wb_value){.kind = WB_TIME, .nanos = 1000000000};
+    assert(!wb_validate(&spec, &p, &r));
+}
+
+static void check_child_calls(void)
+{
+    const uint8_t data[] = {1, 2};
+    wb_packet p = {.data = data, .captured = sizeof data, .reported = UINT32_MAX};
+    wb_protocol spec = {0};
+    wb_call calls[] = {
+        {.handle = "data", .length = 2},
+        {.binding = {.table = "ex.number", .number = UINT32_MAX}, .length = 1},
+        {.binding = {.table = "ex.name", .kind = WB_STR, .key = "ok"}, .offset = 1, .length = 1},
+    };
+    wb_result r = {.consumed = 2, .call_count = 3, .calls = calls};
+    assert(wb_validate(&spec, &p, &r));
+    const wb_call bad[] = {
+        {.length = 1},
+        {.handle = "data", .offset = UINT32_MAX, .length = 1},
+        {.handle = "data", .offset = 1, .length = UINT32_MAX},
+        {.handle = "data", .length = 0},
+        {.handle = "data", .binding = {.table = "ex.number"}, .length = 1},
+        {.binding = {.table = "ex.number", .key = "bad"}, .length = 1},
+        {.binding = {.table = "ex.name", .kind = WB_STR}, .length = 1},
+        {.binding = {.table = "ex.name", .kind = WB_STR, .key = "ok", .number = 1}, .length = 1},
+        {.binding = {.table = "ex.name", .kind = UINT8_MAX}, .length = 1},
+    };
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; i++) {
+        calls[2] = bad[i];
+        assert(!wb_validate(&spec, &p, &r));
+    }
+    r.calls = NULL;
+    assert(!wb_validate(&spec, &p, &r));
+    r.calls = calloc(WB_MAX_CALLS, sizeof *r.calls);
+    r.call_text = malloc(5);
+    assert(r.calls && r.call_text);
+    memcpy(r.call_text, "data", 5);
+    r.call_count = WB_MAX_CALLS;
+    for (uint32_t i = 0; i < r.call_count; i++) {
+        r.calls[i] = (wb_call){.handle = r.call_text, .length = 1};
+    }
+    assert(wb_validate(&spec, &p, &r));
+    r.call_count++;
+    assert(!wb_validate(&spec, &p, &r));
+    wb_release(&r);
+    assert(!r.calls && !r.call_text && !r.call_count);
+}
+
 static void check_limits_and_release(void)
 {
     uint8_t *data = calloc(WB_MAX_PAYLOAD, 1);
@@ -73,9 +156,10 @@ static void check_limits_and_release(void)
     wb_result r = {
         .consumed = WB_MAX_PAYLOAD, .count = WB_MAX_FIELDS,
         .fields = calloc(WB_MAX_FIELDS, sizeof *r.fields),
+        .values = calloc(WB_MAX_FIELDS, sizeof *r.values),
         .protocol = malloc(WB_MAX_TEXT + 1), .info = malloc(WB_MAX_TEXT + 1),
     };
-    assert(data && fields && r.fields && r.protocol && r.info);
+    assert(data && fields && r.fields && r.values && r.protocol && r.info);
     memset(r.protocol, 'p', WB_MAX_TEXT + 1);
     memset(r.info, 'i', WB_MAX_TEXT + 1);
     r.protocol[WB_MAX_TEXT] = r.info[WB_MAX_TEXT] = 0;
@@ -102,7 +186,7 @@ static void check_limits_and_release(void)
     r.info[WB_MAX_TEXT] = 'i';
     assert(!wb_validate(&spec, &p, &r));
     wb_release(&r);
-    assert(!r.fields && !r.protocol && !r.info && !r.count && !r.consumed);
+    assert(!r.fields && !r.values && !r.protocol && !r.info && !r.count && !r.consumed);
     wb_release(&r);
     free(fields);
     free(data);
@@ -112,5 +196,7 @@ int main(void)
 {
     check_ranges();
     check_types();
+    check_values();
+    check_child_calls();
     check_limits_and_release();
 }

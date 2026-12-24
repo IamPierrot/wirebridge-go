@@ -1,5 +1,9 @@
 # Go dissector API
 
+- [Child calls and custom dissector tables](child.md)
+
+- [Expert info, generated values, masks and additional field types](fields.md)
+
 - [Decode As and TCP reassembly](tcp.md)
 
 Import `wb "github.com/IamPierrot/wirebridge-go"` from `package main`. Call `wb.Register(wb.ProtocolSpec{…})` in `init`, check the error and leave `main` empty. See [minimal](../examples/minimal/main.go) for recognition without fields and [MMT](../examples/mmt/main.go) for a typed header.

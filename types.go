@@ -12,6 +12,8 @@ type (
 	CachePolicy      = model.CachePolicy
 	FieldSpec        = model.FieldSpec
 	Binding          = model.Binding
+	TableSpec        = model.TableSpec
+	ChildCall        = model.ChildCall
 	HeuristicBinding = model.HeuristicBinding
 	ProtocolSpec     = model.ProtocolSpec
 	Packet           = model.Packet

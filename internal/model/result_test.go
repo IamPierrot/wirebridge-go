@@ -109,7 +109,7 @@ func FuzzValidateResult(f *testing.F) {
 			r.Fields = []ResultField{{Children: r.Fields}}
 		}
 		if err := fields.Validate(r, data); err == nil {
-			if consumed < 1 || consumed > len(data) || depth > MaxDepth || typ > uint16(FieldBytes) || off < 0 || length < 0 || off > len(data)-length {
+			if consumed < 1 || consumed > len(data) || depth > MaxDepth || typ > uint16(FieldExpert) || off < 0 || length < 0 || off > len(data)-length {
 				t.Fatal("accepted invalid batch")
 			}
 			_ = data[off : off+length]

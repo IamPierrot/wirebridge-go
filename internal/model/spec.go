@@ -47,11 +47,22 @@ func protocolFilter(s string) bool {
 
 func compatible(f FieldSpec) bool {
 	numeric := f.Encoding == EncodingDefault || f.Encoding == EncodingBigEndian || f.Encoding == EncodingLittleEndian
+	if f.Type == FieldExpert {
+		return f.Group >= GroupChecksum && f.Group <= GroupDissectorBug &&
+			f.Severity >= SeverityComment && f.Severity <= SeverityError &&
+			f.Display == DisplayNone && f.Encoding == EncodingDefault && f.Blurb == "" &&
+			f.Bitmask == 0 && len(f.Values) == 0
+	}
+	if f.Group != 0 || f.Severity != 0 || !validLabels(f) {
+		return false
+	}
 	switch f.Type {
-	case FieldNone, FieldBytes:
+	case FieldNone, FieldBytes, FieldIPv4, FieldIPv6, FieldMAC:
 		return f.Display == DisplayNone && f.Encoding == EncodingDefault
-	case FieldBool:
+	case FieldBool, FieldFloat, FieldDouble, FieldTime:
 		return f.Display == DisplayNone && numeric
+	case FieldBits:
+		return f.Display <= DisplayHex && f.Encoding == EncodingDefault
 	case FieldUint8, FieldUint16, FieldUint32, FieldUint64:
 		return f.Display <= DisplayHex && numeric
 	case FieldInt8, FieldInt16, FieldInt32, FieldInt64:
@@ -106,22 +117,34 @@ func ValidateSpec(s ProtocolSpec) (Fields, error) {
 		return nil, errors.New("missing Dissect callback")
 	case len(s.Fields) > MaxFields || len(s.Bindings) > MaxFields || len(s.Heuristics) > MaxHeuristics:
 		return nil, errors.New("too many fields, bindings or heuristics")
+	case len(s.Tables) > MaxTables:
+		return nil, errors.New("too many dissector tables")
 	case s.Cache.MaxEntries < 0 || s.Cache.MaxBytes < 0 || s.Cache.Enabled && (s.Cache.MaxEntries == 0 || s.Cache.MaxBytes == 0):
 		return nil, errors.New("enabled cache requires positive entry and byte limits")
 	}
 	fields := make(Fields, len(s.Fields))
 	prefix := s.Filter + "."
+	valueCount := 0
 	for i, f := range s.Fields {
+		valueCount += len(f.Values)
+		if valueCount > MaxFields {
+			return nil, errors.New("too many value strings")
+		}
 		if !name(f.Name) || !text(f.Blurb) || !identifier(f.Filter) || !strings.HasPrefix(f.Filter, prefix) {
 			return nil, fmt.Errorf("field %d: invalid name, blurb or qualified filter", i)
 		}
 		if !compatible(f) {
-			return nil, fmt.Errorf("field %d: incompatible type, display or encoding", i)
+			return nil, fmt.Errorf("field %d: incompatible field options", i)
 		}
 		if _, exists := fields[f.ID]; exists {
 			return nil, fmt.Errorf("duplicate field ID %d", f.ID)
 		}
 		fields[f.ID] = f.Type
+	}
+	for i, t := range s.Tables {
+		if !identifier(t.Table) || !name(t.Name) || t.Kind > BindingString {
+			return nil, fmt.Errorf("table %d: invalid identifier, name or selector type", i)
+		}
 	}
 	for i, b := range s.Bindings {
 		if !validBinding(b) {
