@@ -19,7 +19,7 @@ If `pkg-config` cannot find `wireshark`, install matching development files and 
 
 ## Build and load
 
-In an existing Go module, use `go get github.com/IamPierrot/wirebridge-go` after publication. For a local checkout, see the [independent consumer](examples/external-consumer/go.mod) and its `replace` directive. Start from [minimal](examples/minimal/main.go) or [MMT](examples/mmt/main.go).
+In an existing Go module, use `go get github.com/IamPierrot/wirebridge-go@51093d54125d` to try the tested revision before the first release. For a local checkout, see the [independent consumer](examples/external-consumer/go.mod) and its `replace` directive. Start from [minimal](examples/minimal/main.go) or [MMT](examples/mmt/main.go).
 
 ```text
 Go init → Register → native EPAN plugin

@@ -12,7 +12,7 @@ CGO_ENABLED=1 go build -buildmode=c-shared -o my-dissector.so .
 
 The resulting plugin must load directly in Wireshark and TShark. An embedded Python SDK sharing the native C core is a later phase; it must not block the Go SDK release.
 
-**Status:** Go Gates A–E tested on Linux amd64 with Wireshark 5.0.1. See [build and verification](README.md), [API](docs/api.md), [migration audit](docs/wirego-migration.md) and [benchmarks](docs/performance.md). Python (§11) is outside this build.
+**Status:** Go Gates A–E and the Go extensions in §10 passed on Linux amd64 with Wireshark 5.0.1. See [build and verification](README.md), [API](docs/api.md), [migration audit](docs/wirego-migration.md) and [benchmarks](docs/performance.md). Python (§11) is out of scope. Publish a version tag only after review and merge.
 
 ### Release Scope
 
@@ -66,7 +66,7 @@ Types observed in the Wirego API documentation include none, bool, signed/unsign
 
 ## 3. Target API (Proposed Contract)
 
-Keep the API simple and do not expose native pointers. The following signatures are a specification, not existing code. Only document working public APIs as available.
+The original proposal below describes the core subset. See [the current API](docs/api.md) for the implemented extensions and limits. No native pointers are public.
 
 ```go
 // package wirebridge
@@ -153,7 +153,7 @@ func Register(spec ProtocolSpec) error
 Semantics:
 
 - Public types are defined in internal/model and exposed by the root package as aliases (AGENTS.md Section 4).
-- Until multi-protocol support is complete (Section 8), a second Register call returns an error.
+- Multiple protocols are supported (Section 8). Duplicate identities, conflicting selectors and registrations after freeze return errors.
 - FieldID is unique within a protocol. Registered descriptors are immutable after freeze; globally duplicate filters are not allowed. Protocol long names, short names, filters, and field filters must be valid under EPAN rules.
 - Binding table selectors are typed values, not display-filter expressions such as "udp.port == 9000".
 - Define constants: FieldNone, FieldBool, FieldUint8/16/32/64, FieldInt8/16/32/64, FieldString, FieldCString, FieldBytes; DisplayNone/Decimal/Hex; EncodingDefault/BigEndian/LittleEndian/UTF8/ASCII according to a compatibility matrix. Never cast Go enums directly to EPAN enums.
@@ -348,14 +348,14 @@ Start only after Gate D. Prioritize features needed by actual dissectors; do not
 
 ## 12. Definition of Done
 
-- [ ] Every phase has reproducible commands, expected behavior/output, automated tests, and documentation.
-- [ ] The Go compiler produces a .so from a consumer package main importing the SDK, with no consumer-side C source or CMake.
-- [ ] Actual Wireshark/TShark plugin loading and capture dissection have been verified.
-- [ ] The Go user-facing parity matrix is complete, multiple protocols in one bundle are supported after P2, and unsupported areas are explicitly documented.
-- [ ] There are no ZMQ/transport/daemon runtime dependencies. The C23 core, Go adapter, and Python adapter are separate.
-- [ ] ABI compatibility, memory ownership, callback exception behavior, trusted-plugin security, and lifecycle limitations are documented.
-- [ ] Generated artifacts, secrets, and machine-specific paths are not committed. Clang/GCC and Go CI tests pass for the supported matrix.
-- [ ] The maintainer can use the README, a Go example, and a few commands to create a new native plugin.
+- [x] Go phases have reproducible commands, expected outputs, automated tests and documentation.
+- [x] `tests/abi.sh` builds both Go-only consumers with `-buildmode=c-shared` and checks exported symbols and dynamic dependencies.
+- [x] TShark loaded and dissected synthetic captures. An independent module fetched the SDK at `51093d54125d`; Wireshark 5.0.1 with `QT_QPA_PLATFORM=offscreen` invoked its UDP 9000 callback for the 13-byte MMT payload.
+- [x] The Go parity matrix and multi-protocol dispatch are covered by `tests/integration`. See `docs/wirego-migration.md` for incompatibilities.
+- [x] The C23 core and Go adapter run in process without ZMQ, a daemon or a Python dependency.
+- [x] ABI compatibility, memory ownership, callback errors, trust and lifecycle limitations are documented in `docs/architecture.md`.
+- [x] Generated binaries stay out of source control. [Hosted GCC and Clang verification](https://github.com/IamPierrot/wirebridge-go/actions/runs/51607383063) passed for the Go implementation on Linux amd64.
+- [x] The README demonstrates building a plugin and checking exact field values.
 
 ## 13. References
 

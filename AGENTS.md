@@ -2,7 +2,7 @@
 
 ## 1. Project Overview
 
-WireBridge will let Go authors build native Wireshark/TShark EPAN dissectors as shared libraries. Dissection runs inside the host process. No ZMQ, IPC, subprocesses or separate bridge.
+WireBridge lets Go authors build native Wireshark/TShark EPAN dissectors as shared libraries. Dissection runs inside the host process. No ZMQ, IPC, subprocesses or separate bridge.
 
 The Go SDK builds a native plugin for Linux amd64 with Wireshark 5.0. Use `examples/mmt/` for UDP 9000 and `examples/external-consumer/` for a separate module. See `README.md` for isolated loading and verification.
 

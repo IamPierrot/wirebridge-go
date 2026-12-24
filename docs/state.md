@@ -52,8 +52,7 @@ A validated, accepted Go result commits the staged changes atomically, before
 native result application. Rejection, callback error, panic, invalid Go results
 and TCP requests without a complete prefix commit nothing. Changing a protocol
 preference starts a fresh state history; repeating the same handoff does not.
-A later
-native application failure does not undo a successful Go commit.
+A later native application failure does not undo a successful Go commit.
 
 The first accepted observation determines the order, even if frames arrive out
 of order or `Packet.Visited` is already true. For each input, `State.Replay()`

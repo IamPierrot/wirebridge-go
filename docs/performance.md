@@ -4,8 +4,8 @@ Measured on Linux 7.3.9-1-cachyos amd64, Intel Core i7-9850H, Go 1.27.5, GCC 16.
 
 | Path | Packets/s | Latency (ns/packet) | Go heap bytes/packet | Go allocations/packet |
 | --- | ---: | ---: | ---: | ---: |
-| C reference | 17,295,715 | 57.82 | 0 | 0 |
-| Go copy and batch | 1,487,496 | 672.3 | 168 | 3 |
+| C reference | 14,582,037 | 68.58 | 0 | 0 |
+| Go copy and batch | 1,253,170 | 798.0 | 312 | 3 |
 
 ## Reproduction and scope
 
@@ -22,7 +22,7 @@ The benchmark runs five 200 ms samples per implementation with `GOMAXPROCS=1` (G
 * **C** checks the header length, formats the info text, fills a stack batch using known field slots and calls the production C validator.
 * **Go** enters the SDK from C for each packet, copies the payload into Go, dispatches through the registry with caching off, formats the text and returns field IDs and ranges. Timing includes Go validation, conversion to a C-owned batch, the same C validator and batch release.
 
-On Linux amd64 the C result occupies 93 logical bytes: 32 for `wb_result`, 48 for three `wb_item` records and 13 for the two NUL-terminated strings. The Go path requests three C heap allocations for the 61 bytes outside the result header (two strings and one item array, by inspection, excluding allocator overhead). The reference uses stack and literal storage with no explicit heap allocations. `-benchmem` counts Go heap allocations only.
+On Linux amd64 the C result occupies 133 logical bytes: 72 for `wb_result`, 48 for three `wb_item` records and 13 for the two NUL-terminated strings. The Go path requests three C heap allocations for the 61 bytes outside the result header (two strings and one item array, excluding allocator overhead). The reference uses stack and literal storage with no explicit heap allocations. `-benchmem` counts Go heap allocations only.
 
 This measures a warm, single-threaded dispatch loop, not capture throughput or UI latency. It excludes registration, packet snapshot construction, EPAN tree and column updates, file I/O and rendering. It does not measure Wirego.
 
