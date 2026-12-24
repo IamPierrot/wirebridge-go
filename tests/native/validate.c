@@ -1,0 +1,116 @@
+#include "bridge.h"
+#include <assert.h>
+#include <stdlib.h>
+#include <string.h>
+
+static void check_ranges(void)
+{
+    const uint8_t data[] = {'a', 0, 'b', 0};
+    wb_packet p = {.data = data, .captured = sizeof data, .reported = UINT32_MAX};
+    wb_field field = {.kind = WB_CSTRING};
+    wb_protocol spec = {.fields = &field, .field_count = 1};
+    wb_item items[] = {{0, 0, 2, 1}, {0, 2, 2, 2}};
+    wb_result r = {.fields = items, .count = 2, .consumed = sizeof data};
+    assert(wb_validate(&spec, &p, &r));
+    const wb_item invalid[] = {
+        {1, 2, 2, 2}, {0, 2, 2, 0}, {0, 2, 2, 3},
+        {0, 0, 4, 2}, {0, 2, 1, 2}, {0, 4, 0, 2},
+        {0, 4, 1, 2}, {0, 2, UINT32_MAX, 2}, {0, UINT32_MAX, 2, 2},
+    };
+    for (size_t i = 0; i < sizeof invalid / sizeof *invalid; i++) {
+        items[1] = invalid[i];
+        assert(!wb_validate(&spec, &p, &r));
+    }
+    items[1] = (wb_item){0, 3, 1, 1};
+    assert(wb_validate(&spec, &p, &r));
+    r.consumed = p.captured + 1;
+    assert(!wb_validate(&spec, &p, &r));
+    r.consumed = 0;
+    assert(!wb_validate(&spec, &p, &r));
+    r.consumed = 1;
+    r.fields = NULL;
+    assert(!wb_validate(&spec, &p, &r));
+    r.count = 0;
+    assert(wb_validate(&spec, &p, &r));
+    p.data = NULL;
+    assert(!wb_validate(&spec, &p, &r));
+}
+
+static void check_types(void)
+{
+    const uint8_t data[9] = {0};
+    wb_packet p = {.data = data, .captured = sizeof data};
+    wb_field field = {0};
+    wb_protocol spec = {.fields = &field, .field_count = 1};
+    wb_item item = {.depth = 1};
+    wb_result r = {.consumed = sizeof data, .fields = &item, .count = 1};
+    const uint32_t widths[] = {
+        [WB_BOOL] = 1, [WB_U8] = 1, [WB_I8] = 1, [WB_U16] = 2, [WB_I16] = 2,
+        [WB_U32] = 4, [WB_I32] = 4, [WB_U64] = 8, [WB_I64] = 8,
+    };
+    for (field.kind = WB_BOOL; field.kind <= WB_I64; field.kind++) {
+        for (item.length = 0; item.length <= sizeof data; item.length++) {
+            assert(wb_validate(&spec, &p, &r) == (item.length == widths[field.kind]));
+        }
+    }
+    item.offset = p.captured;
+    item.length = 0;
+    const uint16_t variable[] = {WB_NONE, WB_BYTES, WB_STRING};
+    for (size_t i = 0; i < sizeof variable / sizeof *variable; i++) {
+        field.kind = variable[i];
+        assert(wb_validate(&spec, &p, &r));
+    }
+    field.kind = UINT16_MAX;
+    assert(!wb_validate(&spec, &p, &r));
+}
+
+static void check_limits_and_release(void)
+{
+    uint8_t *data = calloc(WB_MAX_PAYLOAD, 1);
+    wb_field *fields = calloc(WB_MAX_FIELDS, sizeof *fields);
+    wb_packet p = {.data = data, .captured = WB_MAX_PAYLOAD};
+    wb_protocol spec = {.fields = fields, .field_count = WB_MAX_FIELDS};
+    wb_result r = {
+        .consumed = WB_MAX_PAYLOAD, .count = WB_MAX_FIELDS,
+        .fields = calloc(WB_MAX_FIELDS, sizeof *r.fields),
+        .protocol = malloc(WB_MAX_TEXT + 1), .info = malloc(WB_MAX_TEXT + 1),
+    };
+    assert(data && fields && r.fields && r.protocol && r.info);
+    memset(r.protocol, 'p', WB_MAX_TEXT + 1);
+    memset(r.info, 'i', WB_MAX_TEXT + 1);
+    r.protocol[WB_MAX_TEXT] = r.info[WB_MAX_TEXT] = 0;
+    fields[WB_MAX_FIELDS - 1].kind = WB_CSTRING;
+    for (uint32_t i = 0; i < r.count; i++) {
+        r.fields[i] = (wb_item){WB_MAX_FIELDS - 1, WB_MAX_PAYLOAD - 1, 1, i % WB_MAX_DEPTH + 1};
+    }
+    assert(wb_validate(&spec, &p, &r));
+    r.fields[WB_MAX_DEPTH].depth = WB_MAX_DEPTH + 1;
+    assert(!wb_validate(&spec, &p, &r));
+    r.fields[WB_MAX_DEPTH].depth = 1;
+    r.count++;
+    assert(!wb_validate(&spec, &p, &r));
+    r.count--;
+    spec.field_count++;
+    assert(!wb_validate(&spec, &p, &r));
+    spec.field_count--;
+    p.captured++;
+    assert(!wb_validate(&spec, &p, &r));
+    p.captured--;
+    r.protocol[WB_MAX_TEXT] = 'p';
+    assert(!wb_validate(&spec, &p, &r));
+    r.protocol[WB_MAX_TEXT] = 0;
+    r.info[WB_MAX_TEXT] = 'i';
+    assert(!wb_validate(&spec, &p, &r));
+    wb_release(&r);
+    assert(!r.fields && !r.protocol && !r.info && !r.count && !r.consumed);
+    wb_release(&r);
+    free(fields);
+    free(data);
+}
+
+int main(void)
+{
+    check_ranges();
+    check_types();
+    check_limits_and_release();
+}

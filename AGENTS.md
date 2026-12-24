@@ -4,11 +4,11 @@
 
 WireBridge will let Go authors build native Wireshark/TShark EPAN dissectors as shared libraries. Dissection runs inside the host process. No ZMQ, IPC, subprocesses or separate bridge.
 
-**Current status:** The Go module and root package exist. The SDK, examples, scripts, tests and CI are planned. The first working plugin should dissect one protocol on UDP port 9000.
+The Go SDK builds a native plugin for Linux amd64 with Wireshark 5.0. Use `examples/mmt/` for UDP 9000 and `examples/external-consumer/` for a separate module. See `README.md` for isolated loading and verification.
 
 ## 2. Important Files
 
-- Read [TASK.md](TASK.md) before changing code. Pick the smallest unblocked milestone. Start with §1 (reference audit and toolchain baseline). §3 proposes the API; §§4–9 define acceptance gates.
+- Read [TASK.md](TASK.md) before changing code. Pick the smallest unblocked milestone. §3 is the original proposal; `docs/api.md` describes the current API. §§4–9 define acceptance gates.
 - Keep [LICENSE](LICENSE) (MIT) intact. Pin Wirego v2.1.0 to a commit and compare its Go, Python and C sources against the references in `TASK.md` §13. Record differences, component licenses and attribution in `docs/wirego-migration.md`. Reproduce behavior independently, not the transport.
 - `go.mod` sets the import path `github.com/IamPierrot/wirebridge-go`. The package name is `wirebridge` (`doc.go`). Preserve the path and its capitalization.
 - Keep `README.md`, `docs/api.md`, examples and tests in sync with public changes. Document ownership in `docs/architecture.md`.
@@ -21,19 +21,17 @@ Prefer the Go standard library. Consumers need no C, Lua, code generation, Make,
 
 ## 4. Architecture & Data Flow
 
-Target design for the SDK:
-
-- **Go entry point:** Consumer `package main` calls `Register(ProtocolSpec)` in `init()` and leaves `main()` empty. Root `register.go` delegates to `internal/registry`; `doc.go` blank-imports `internal/native`. Define public types in `internal/model` and alias them at the root. Internal packages never import the root.
-- **Startup:** Deep-copy and validate specs in Go. Reject a second protocol until multi-protocol dispatch is tested. C `plugin_register` hooks the lifecycle. During registration, freeze the registry and copy descriptors to C storage that outlives registration. Bind tables during handoff.
+- **Go entry point:** Consumer `package main` calls `Register(ProtocolSpec)` in `init()` and leaves `main()` empty. Root `register.go` delegates to `internal/registry`; `native.go` blank-imports `internal/native`. Define public types in `internal/model` and alias them at the root. Internal packages never import the root.
+- **Startup:** Deep-copy and validate specs in Go. Each protocol has a stable registration slot. C `plugin_register` hooks the lifecycle. During registration, freeze the registry and copy descriptors to C storage that outlives registration. Bind tables during handoff.
 - **Packet path:** C snapshots the packet → Go receives a copy and invokes the protocol callback → C applies one validated, C-owned result batch. Keep parsing in user callbacks. Avoid per-field CGO calls. Heuristics may use a separate callback.
 
 ## 5. Key Directories
 
-| Planned path | Responsibility |
+| Path | Responsibility |
 | --- | --- |
 | `internal/model/`, `internal/registry/`, `internal/cache/` | Pure Go types, validation and dispatch, optional bounded cache. Test without Wireshark headers. |
 | `internal/native/` | Sole CGO package. Keep all Go-build C sources directly here beside `bridge.go`. `bridge.h` defines the private ABI. Only `go_adapter.c` includes `_cgo_export.h`. |
-| `internal/native/plugin.c`, `registry.c`, `packet.c`, `tree.c`, `lifecycle.c` | C23 plugin exports, EPAN registration, snapshots, batch application and capture resets. |
+| `internal/native/plugin.c`, `registry.c`, `packet.c`, `tree.c`, `validate.c` | C23 exports, registration and resets, snapshots, batch application and validation. |
 | `examples/minimal/`, `examples/external-consumer/` | In-module plugin and independent Go-only consumer with its own `go.mod`. |
 | `tests/gen/`, `testdata/`, `tests/integration/`, `tests/native/` | Deterministic capture generator, fixtures, TShark assertions and native memory checks. |
 
@@ -49,13 +47,16 @@ pkg-config --modversion wireshark
 tshark -v
 ```
 
-Once the packages exist, run from the module root:
+From the module root:
 
 ```sh
 go fmt ./...
 go vet ./...
 go test ./...
-go test -race ./internal/registry
+go test -race ./internal/model ./internal/cache ./internal/registry
+sh tests/abi.sh
+sh tests/native/run.sh
+go test -tags=integration -count=1 ./tests/integration
 ```
 
 From each example's `package main` directory, build and inspect the plugin. Use `c-shared`, never Go's `plugin` build mode.

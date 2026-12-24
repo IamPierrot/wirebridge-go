@@ -12,7 +12,7 @@ CGO_ENABLED=1 go build -buildmode=c-shared -o my-dissector.so .
 
 The resulting plugin must load directly in Wireshark and TShark. An embedded Python SDK sharing the native C core is a later phase; it must not block the Go SDK release.
 
-**Status:** The Go module and root `wirebridge` package exist. The SDK API, plugin build and integration tests are planned. Read AGENTS.md before implementing.
+**Status:** Go Gates A–E tested on Linux amd64 with Wireshark 5.0.1. See [build and verification](README.md), [API](docs/api.md), [migration audit](docs/wirego-migration.md) and [benchmarks](docs/performance.md). Python (§11) is outside this build.
 
 ### Release Scope
 
@@ -225,99 +225,99 @@ func main() {}
 
 ## 4. Native ABI and One-Command Build (P0)
 
-- [ ] Create internal/native/bridge.go with import "C", #cgo pkg-config: wireshark, and C23 flags compatible with the chosen compiler.
-- [ ] Create internal/native/plugin.c using target headers/export macros. Define plugin_register, version variables, and plugin_describe when appropriate for the target.
-- [ ] Export the correct symbol names and register a static proto_plugin or the target's required entry structure. Separate the C registration and handoff callbacks.
-- [ ] Ensure C objects are linked into the c-shared ELF; use a link anchor if the linker removes symbols. internal/native/go_adapter.c uses the generated _cgo_export.h, not a manually copied header.
-- [ ] Verify Go runtime initialization sequencing: C plugin_register connects the lifecycle only. During the registration phase, invoke an exported Go initialization function to obtain registered descriptors after setup. Do not call main or start a subprocess.
-- [ ] Implement a C -> Go -> C proof of concept with one protocol and UDP port 9000. The native protocol tree and columns must appear in Wireshark.
-- [ ] Create a minimal example. Test from an external consumer module using go get or go mod replace against the local module; the consumer must have no .c files and must not run Make/CMake.
-- [ ] Build and inspect:
+- [x] Create internal/native/bridge.go with import "C", #cgo pkg-config: wireshark, and C23 flags compatible with the chosen compiler.
+- [x] Create internal/native/plugin.c using target headers/export macros. Define plugin_register, version variables, and plugin_describe when appropriate for the target.
+- [x] Export the correct symbol names and register a static proto_plugin or the target's required entry structure. Separate the C registration and handoff callbacks.
+- [x] Ensure C objects are linked into the c-shared ELF; use a link anchor if the linker removes symbols. internal/native/go_adapter.c uses the generated _cgo_export.h, not a manually copied header.
+- [x] Verify Go runtime initialization sequencing: C plugin_register connects the lifecycle only. During the registration phase, invoke an exported Go initialization function to obtain registered descriptors after setup. Do not call main or start a subprocess.
+- [x] Implement a C -> Go -> C proof of concept with one protocol and UDP port 9000. The native protocol tree and columns must appear in Wireshark.
+- [x] Create a minimal example. Test from an external consumer module using go get or go mod replace against the local module; the consumer must have no .c files and must not run Make/CMake.
+- [x] Build and inspect:
   ```bash
   CGO_ENABLED=1 go build -buildmode=c-shared -o demo.so .
   nm -D --defined-only demo.so | grep plugin_
   readelf -d demo.so
   ldd demo.so
   ```
-- [ ] If default external linking fails, try -ldflags="-linkmode=external", investigate the root cause, and document the requirement. Do not conceal the problem with an untested linker workaround.
-- [ ] Install the plugin in the proper personal EPAN plugin directory in an isolated test environment, determined via tshark -G folders. Verify tshark -G plugins and dissect a synthetic UDP capture.
+- [x] Default linking succeeds without a linker override on the tested target.
+- [x] Install the plugin in the proper personal EPAN plugin directory in an isolated test environment, determined via tshark -G folders. Verify tshark -G plugins and dissect a synthetic UDP capture.
 
 **Gate A:** A consumer builds a .so containing the required ABI symbols; TShark loads the protocol and dissects a packet without ZMQ, IPC, or an additional process. A successful build alone is insufficient.
 
 ## 5. Registration Registry and Private Runtime ABI (P0/P1)
 
-- [ ] Implement a typed Go registry in internal/registry with validation, deep copying, deterministic iteration, freeze, optional setup, and diagnostics. Do not hold Go locks while invoking user callbacks.
-- [ ] Define private C-compatible structures in internal/native/bridge.h: fixed-width types/enums/status, pointer+length strings/buffers, protocol/field/binding descriptors, stable registration IDs, and result batches.
-- [ ] Define an ownership table in docs/architecture.md: C-owned, Go-owned, and borrowed structures; allocator/free pairing, lifetime, and cleanup.
-- [ ] Snapshot all registration descriptors into C-owned memory before EPAN registration. Registered metadata must remain alive for the lifetime required by Wireshark.
-- [ ] Implement FieldID -> hf_id/ett_id mapping, initialize registry slots, and validate uniqueness/allocation. Failed registration must not leave a partially configured binding.
-- [ ] Register protocols, hf_register_info, and subtree IDs in the protoinfo phase; create handles and bind tables during handoff. Verify version-specific native APIs and idempotency.
-- [ ] Validate protocol filters, display/base/encoding compatibility, field widths, string lengths/NULs, and binding types/ranges. Report unknown tables/parents explicitly instead of blindly calling C APIs.
-- [ ] Implement callback dispatch by registry ID. Start with one protocol while preserving the ability to introduce multiple protocols. Do not treat the callback's data argument as registration user data without verifying its actual signature.
-- [ ] Allow lifecycle reset callbacks through the C-owned core interface without requiring Python headers in Go builds.
-- [ ] Define SDK and bridge contract versions separately from the Wireshark ABI version.
+- [x] Implement a typed Go registry in internal/registry with validation, deep copying, deterministic iteration, freeze, optional setup, and diagnostics. Do not hold Go locks while invoking user callbacks.
+- [x] Define private C-compatible structures in internal/native/bridge.h: fixed-width types/enums/status, pointer+length strings/buffers, protocol/field/binding descriptors, stable registration IDs, and result batches.
+- [x] Define an ownership table in docs/architecture.md: C-owned, Go-owned, and borrowed structures; allocator/free pairing, lifetime, and cleanup.
+- [x] Snapshot all registration descriptors into C-owned memory before EPAN registration. Registered metadata must remain alive for the lifetime required by Wireshark.
+- [x] Implement FieldID -> hf_id/ett_id mapping, initialize registry slots, and validate uniqueness/allocation. Failed registration must not leave a partially configured binding.
+- [x] Register protocols, hf_register_info, and subtree IDs in the protoinfo phase; create handles and bind tables during handoff. Verify version-specific native APIs and idempotency.
+- [x] Validate protocol filters, display/base/encoding compatibility, field widths, string lengths/NULs, and binding types/ranges. Report unknown tables/parents explicitly instead of blindly calling C APIs.
+- [x] Implement callback dispatch by registry ID. Start with one protocol while preserving the ability to introduce multiple protocols. Do not treat the callback's data argument as registration user data without verifying its actual signature.
+- [x] Allow lifecycle reset callbacks through the C-owned core interface without requiring Python headers in Go builds.
+- [x] Define SDK and bridge contract versions separately from the Wireshark ABI version.
 
 **Gate B:** Protocols and fields are registered dynamically from Go; field filters appear in tshark -G fields; invalid configuration does not crash the host.
 
 ## 6. Full Field System and Result Tree (P1)
 
-- [ ] Map every field/display type from the Wirego audit to FT_*/BASE_*; add signed/unsigned 64-bit integers and bytes.
-- [ ] Implement typed encoding mappings and both big- and little-endian encodings. Reject unsupported combinations rather than using incorrect fallbacks.
-- [ ] Implement the C packet snapshot with captured/reported lengths, metadata, and source buffer. Initially use a safe, owned copy on the Go side.
-- [ ] Return a single runtime result batch containing status, consumed length, columns, and depth-first flattened fields with parent indexes or an equivalent compact C structure. Use C-owned memory; do not export Go pointers.
-- [ ] Validate the entire batch in Go and C: overflow, offsets, types, counts, IDs, cycles/depth, parent indexes, widths, and string terminators. Do not apply the tree before successful acceptance/validation.
-- [ ] Create the protocol root item, update columns at the appropriate time, and add children with proto_tree_add_item and registered subtree IDs. Support repeated field IDs, nested fields, and empty field lists.
-- [ ] Support tree == NULL and unavailable columns. Do not skip necessary protocol decoding merely because there is no tree.
-- [ ] Recover from panics in every exported Go callback and convert them to status codes. Catch Wireshark exceptions entirely in C before/after Go calls. Release C buffers on all exit paths.
-- [ ] Add MMT fixtures with expected field values and a nested-field fixture. Verify -T fields, JSON/PDML fields and nesting, display filters, little-endian data, 64-bit integers, strings, and bytes.
+- [x] Map every field/display type from the Wirego audit to FT_*/BASE_*; add signed/unsigned 64-bit integers and bytes.
+- [x] Implement typed encoding mappings and both big- and little-endian encodings. Reject unsupported combinations rather than using incorrect fallbacks.
+- [x] Implement the C packet snapshot with captured/reported lengths, metadata, and source buffer. Initially use a safe, owned copy on the Go side.
+- [x] Return a single runtime result batch containing status, consumed length, columns, and depth-first flattened fields with parent indexes or an equivalent compact C structure. Use C-owned memory; do not export Go pointers.
+- [x] Validate the entire batch in Go and C: overflow, offsets, types, counts, IDs, cycles/depth, parent indexes, widths, and string terminators. Do not apply the tree before successful acceptance/validation.
+- [x] Create the protocol root item, update columns at the appropriate time, and add children with proto_tree_add_item and registered subtree IDs. Support repeated field IDs, nested fields, and empty field lists.
+- [x] Support tree == NULL and unavailable columns. Do not skip necessary protocol decoding merely because there is no tree.
+- [x] Recover from panics in every exported Go callback and convert them to status codes. Catch Wireshark exceptions entirely in C before/after Go calls. Release C buffers on all exit paths.
+- [x] Add MMT fixtures with expected field values and a nested-field fixture. Verify -T fields, JSON/PDML fields and nesting, display filters, little-endian data, 64-bit integers, strings, and bytes.
 
 **Gate C:** The typed API and nested fields work on a capture; an accepted result with no fields remains filterable; malformed/invalid results do not crash the host.
 
 ## 7. Detection, Metadata, Lifecycle, and Cache (P1)
 
-- [ ] Bind integer selectors to uint dissector tables (UDP/TCP ports, EtherType, or other valid tables). Validate table type and selector range; distinguish table names from display filters.
-- [ ] Bind string selectors through native string tables. Verify at least one real string-table fixture, such as media_type if supported by the target. Do not use bluetooth.uuid if it does not exist in the target version.
-- [ ] Implement heuristic registration using parent, name, and default enabled state through target APIs. Match callbacks receive the same packet model; false must not affect the tree/columns, while true triggers dissection.
-- [ ] Support mixed detection methods for the same protocol, prevent duplicate bindings, and verify that unmatched traffic is still handled normally by the parent dissector.
-- [ ] Expose packet number, captured/reported lengths, source/destination addresses, optional transport ports, protocol/layer stack, and visited flag. Document precisely how the layer stack is constructed using target APIs.
-- [ ] Hook capture/analysis initialization and cleanup to reset per-capture state/cache without prematurely freeing registration metadata. Verify lifecycle APIs for the target release.
-- [ ] Implement an optional bounded cache by entries and bytes, disabled by default. Keys include capture generation, protocol, frame, stable tvb identity/range/selector, and configuration generation. Never retain packet pointers or invalid Go/C references. Disable caching when the buffer cannot be identified safely.
-- [ ] Cache copied immutable results; support cache disabling/reset, release batches after application, and avoid duplicating side effects during redissection. Explicitly define opt-in semantics for stateful user callbacks.
-- [ ] Test regressions: two captures both starting at frame #1, multiple tvbs/sub-buffers in a single frame, heuristic hits/misses, two-pass tshark, repeated dissection, changed preferences, invalid bindings/tables, and empty payloads.
-- [ ] Write a Wirego migration guide mapping metadata, descriptors, bindings, and results; replace New/Listen with Register and explain differences in caching, native lifecycle, and ABI.
+- [x] Bind integer selectors to uint dissector tables (UDP/TCP ports, EtherType, or other valid tables). Validate table type and selector range; distinguish table names from display filters.
+- [x] Bind string selectors through native string tables. Verify at least one real string-table fixture, such as media_type if supported by the target. Do not use bluetooth.uuid if it does not exist in the target version.
+- [x] Implement heuristic registration using parent, name, and default enabled state through target APIs. Match callbacks receive the same packet model; false must not affect the tree/columns, while true triggers dissection.
+- [x] Support mixed detection methods for the same protocol, prevent duplicate bindings, and verify that unmatched traffic is still handled normally by the parent dissector.
+- [x] Expose packet number, captured/reported lengths, source/destination addresses, optional transport ports, protocol/layer stack, and visited flag. Document precisely how the layer stack is constructed using target APIs.
+- [x] Hook capture/analysis initialization and cleanup to reset per-capture state/cache without prematurely freeing registration metadata. Verify lifecycle APIs for the target release.
+- [x] Implement an optional bounded cache by entries and bytes, disabled by default. Keys include capture generation, protocol, frame, stable tvb identity/range/selector, and configuration generation. Never retain packet pointers or invalid Go/C references. Disable caching when the buffer cannot be identified safely.
+- [x] Cache copied immutable results; support cache disabling/reset, release batches after application, and avoid duplicating side effects during redissection. Explicitly define opt-in semantics for stateful user callbacks.
+- [x] Test regressions: two captures both starting at frame #1, multiple tvbs/sub-buffers in a single frame, heuristic hits/misses, two-pass tshark, repeated dissection, changed preferences, invalid bindings/tables, and empty payloads.
+- [x] Write a Wirego migration guide mapping metadata, descriptors, bindings, and results; replace New/Listen with Register and explain differences in caching, native lifecycle, and ABI.
 
 **Gate D:** Each required Wirego parity row in Section 2 has an implementation, tests, and documentation, or an explicit BLOCKED reason. Do not claim v0.2 feature parity while mandatory groups remain missing.
 
 ## 8. Multi-Protocol Support and Hardening (P2)
 
-- [ ] Support multiple ProtocolSpec registrations in one Go-built .so, with per-protocol registries, handles, and field namespaces.
-- [ ] Audit target headers. Use native callback-context APIs if available; if heuristic callbacks have no user data, use C dispatch/trampolines with documented limits, stable slot IDs, and collision tests. Do not guess signatures or generate executable trampolines at runtime.
-- [ ] Test two distinct protocols in one .so, different UDP ports, the same heuristic parent, and fields sharing IDs across namespaces. Test two independent .so files if the toolchain/runtime allows; document the support matrix. Otherwise support only one Go bundle per process.
-- [ ] Review memory ownership involving wmem lifetimes, C-owned registry strings, Go GC, and handle disposal. Check for leaks, use-after-free, double-free, malformed packets, and invalid callback results.
-- [ ] Fuzz pure-Go result validation, buffer parsing helpers, and the registry. Run native sanitizer harnesses when compatible with the toolchain (separately if ASan conflicts with the Go runtime).
-- [ ] Stress repeated dissection/capture reload, nil trees, exceptions, large packets, bounds, empty strings, and concurrency/reentrancy. Do not promise runtime unloading/reloading.
-- [ ] Implement minimal logging callbacks/levels with rate limiting; avoid exposing payloads or PII by default.
-- [ ] Benchmark the baseline copy/batch implementation against a native C reference on the same synthetic fixture. Report packets/sec, allocations, latency, payload/result sizes, and tested platform/version. Do not claim better performance than Wirego without benchmarking.
-- [ ] Investigate opt-in zero-copy, read-only borrowed buffers only if profiling demonstrates a need. Document lifetime, prohibit retention/goroutines, and add ownership tests. Retain copy mode as the safe default.
+- [x] Support multiple ProtocolSpec registrations in one Go-built .so, with per-protocol registries, handles, and field namespaces.
+- [x] Audit target headers. Use native callback-context APIs if available; if heuristic callbacks have no user data, use C dispatch/trampolines with documented limits, stable slot IDs, and collision tests. Do not guess signatures or generate executable trampolines at runtime.
+- [x] Test two distinct protocols in one .so, different UDP ports, the same heuristic parent, and fields sharing IDs across namespaces. Test two independent .so files if the toolchain/runtime allows; document the support matrix. Otherwise support only one Go bundle per process.
+- [x] Review memory ownership involving wmem lifetimes, C-owned registry strings, Go GC, and handle disposal. Check for leaks, use-after-free, double-free, malformed packets, and invalid callback results.
+- [x] Fuzz pure-Go result validation, buffer parsing helpers, and the registry. Run native sanitizer harnesses when compatible with the toolchain (separately if ASan conflicts with the Go runtime).
+- [x] Stress repeated dissection/capture reload, nil trees, exceptions, large packets, bounds, empty strings, and concurrency/reentrancy. Do not promise runtime unloading/reloading.
+- [x] Implement minimal logging callbacks/levels with rate limiting; avoid exposing payloads or PII by default.
+- [x] Benchmark the baseline copy/batch implementation against a native C reference on the same synthetic fixture. Report packets/sec, allocations, latency, payload/result sizes, and tested platform/version. Do not claim better performance than Wirego without benchmarking.
+- [x] Investigate opt-in zero-copy, read-only borrowed buffers only if profiling demonstrates a need. Document lifetime, prohibit retention/goroutines, and add ownership tests. Retain copy mode as the safe default.
 
 **Gate E:** Multi-protocol operation in one bundle is tested, results are deterministic, memory usage is stable, and regression/fuzz tests reveal no critical issues.
 
 ## 9. Build, Testing, CI, and Distribution (P0 Throughout, P2 Completion)
 
-- [ ] Add unit tests for descriptors, enum mapping, registry freeze, dispatch, cache, and result validation. Run gofmt, go vet ./..., go test ./..., and race testing for suitable Go code.
-- [ ] Create a reproducible synthetic PCAP generator/fixtures: valid MMT packet, wrong port, truncated/short packet, nested fields, heuristic detection, and string-selector fixture. No external capture is required.
-- [ ] Run integration tests in an isolated personal plugin directory discovered with tshark -G folders; never modify system plugin paths. Check -G plugins, -G protocols, and -G fields.
-- [ ] Test example:
+- [x] Add unit tests for descriptors, enum mapping, registry freeze, dispatch, cache, and result validation. Run gofmt, go vet ./..., go test ./..., and race testing for suitable Go code.
+- [x] Create a reproducible synthetic PCAP generator/fixtures: valid MMT packet, wrong port, truncated/short packet, nested fields, heuristic detection, and string-selector fixture. No external capture is required.
+- [x] Run integration tests in an isolated personal plugin directory discovered with tshark -G folders; never modify system plugin paths. Check -G plugins, -G protocols, and -G fields.
+- [x] Test example:
   ```bash
   tshark -r testdata/mmt.pcapng -Y mmt -T fields \
     -e mmt.type -e mmt.conn_id -e mmt.pkt_num
   tshark -2 -r testdata/mmt.pcapng -Y mmt
   ```
   Assert exact field values, accepted/rejected counts, absence of missing-decoder errors, and exit codes.
-- [ ] Pin Go and Wireshark major.minor pairs in the CI matrix (at least the primary Linux amd64 target). Add Linux arm64 when runners are available. Verify builds plus EPAN integration for every target, not just compilation.
-- [ ] Have CI verify plugin dynamic exports, dynamic dependencies without libzmq, and external consumer Go module builds without user-side C/CMake. Document target ABI checks and missing/incorrect dependency errors.
-- [ ] Document verified Arch/Debian/Fedora packages, locate installation paths using tshark -G folders, and explain binary compatibility, restart workflow, and debugging with nm/readelf/ldd/tshark stderr.
-- [ ] Create minimal, MMT, heuristic, nested, and external-consumer examples. README must cover go get + go build, include a conceptual diagram, link API docs, and explain known limitations.
+- [x] Pin Go and Wireshark major.minor pairs in the CI matrix (at least the primary Linux amd64 target). Add Linux arm64 when runners are available. Verify builds plus EPAN integration for every target, not just compilation.
+- [x] Have CI verify plugin dynamic exports, dynamic dependencies without libzmq, and external consumer Go module builds without user-side C/CMake. Document target ABI checks and missing/incorrect dependency errors.
+- [x] Document verified Arch/Debian/Fedora packages, locate installation paths using tshark -G folders, and explain binary compatibility, restart workflow, and debugging with nm/readelf/ldd/tshark stderr.
+- [x] Create minimal, MMT, heuristic, nested, and external-consumer examples. README must cover go get + go build, include a conceptual diagram, link API docs, and explain known limitations.
 - [ ] Tag SDK releases after tests pass. Label published binary artifacts (if any) with OS/architecture/Wireshark ABI. Do not claim that one .so works with every Wireshark version.
 
 ## 10. Extensions Beyond Wirego Parity (P3)
