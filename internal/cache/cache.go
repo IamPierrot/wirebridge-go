@@ -65,7 +65,9 @@ func (c *Cache) Dissect(p model.Packet, decode func(model.Packet) (model.Result,
 	h.Write(p.Data)
 	key := h.Sum64()
 	if hit := c.lookup(key, id, p); hit != nil {
-		return cloneResult(hit.result), nil
+		result := hit.result
+		result.Fields = cloneFields(result.Fields)
+		return result, nil
 	}
 	r, err := decode(p)
 	if err != nil {
@@ -87,7 +89,12 @@ func (c *Cache) Dissect(p model.Packet, decode func(model.Packet) (model.Result,
 		for i, layer := range p.Layers {
 			layers[i] = strings.Clone(layer)
 		}
-		c.insert(&entry{key, id, slices.Clone(p.Data), layers, cloneResult(r), size})
+		// Detach substrings on insertion only. On hits strings are immutable.
+		stored := r
+		stored.Protocol = strings.Clone(r.Protocol)
+		stored.Info = strings.Clone(r.Info)
+		stored.Fields = cloneFields(r.Fields)
+		c.insert(&entry{key, id, slices.Clone(p.Data), layers, stored, size})
 	}
 	return r, nil
 }
@@ -132,13 +139,6 @@ func fieldBytes(fields []model.ResultField) int {
 		}
 	}
 	return n
-}
-
-func cloneResult(r model.Result) model.Result {
-	r.Protocol = strings.Clone(r.Protocol)
-	r.Info = strings.Clone(r.Info)
-	r.Fields = cloneFields(r.Fields)
-	return r
 }
 
 func cloneFields(fields []model.ResultField) []model.ResultField {

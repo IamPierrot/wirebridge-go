@@ -177,11 +177,20 @@ func (b bundle) snapshot() []model.ProtocolSpec {
 }
 
 func (r *registry) reset() {
-	if b := r.active.Load(); b != nil {
-		next := slices.Clone(*b)
-		for i := range next {
+	b := r.active.Load()
+	if b == nil {
+		return
+	}
+	var next bundle
+	for i := range *b {
+		if (*b)[i].cache != nil {
+			if next == nil {
+				next = slices.Clone(*b)
+			}
 			next[i].cache = cache.New(next[i].spec.Cache)
 		}
+	}
+	if next != nil {
 		r.active.Store(&next)
 	}
 }

@@ -81,6 +81,30 @@ func cachedSpec(filter string, port uint32) model.ProtocolSpec {
 	return s
 }
 
+func TestDefaultPolicyRunsEveryPass(t *testing.T) {
+	s := spec("stateful", 7)
+	calls := 0
+	s.Dissect = func(p model.Packet) (model.Result, error) {
+		calls++
+		if len(p.Data) < 2 {
+			return model.Result{}, nil
+		}
+		return model.Result{Accepted: true, Consumed: 2}, nil
+	}
+	r := frozen(t, s)
+	p := packet()
+	p.ReportedLength = 2
+	for _, input := range []model.Packet{{}, p, p} {
+		out, err := r.dispatch(0, input, true)
+		if err != nil || out.Accepted || out.Consumed != 0 {
+			t.Fatalf("accepted empty or truncated packet: %+v %v", out, err)
+		}
+	}
+	if calls != 3 {
+		t.Fatal("default cache skipped a stateful callback")
+	}
+}
+
 func TestCacheRoutesAndGenerations(t *testing.T) {
 	a := cachedSpec("aa", 1)
 	b := cachedSpec("bb", 2)
