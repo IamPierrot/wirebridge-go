@@ -4,7 +4,7 @@ Build a native Wireshark EPAN plugin from Go. The SDK links C23 through CGO; plu
 
 ## Build prerequisites
 
-The initial target is **Linux amd64, Wireshark 5.0**. Match the host's major.minor, development headers and libraries. Rebuild when the ABI changes. The baseline on Arch Linux uses Go 1.27.5, GCC 16.2.1, Clang 23.1.7, pkgconf 3.0.11 and Wireshark/TShark 5.0.1. Packages: `go`, `base-devel`, `pkgconf`, `wireshark-cli` (includes the EPAN headers, libwireshark and libwsutil). The compiler must accept `-std=gnu23`.
+The initial target is **Linux amd64, Wireshark 5.0**. Match the host's major.minor, development headers and libraries. Rebuild when the ABI changes. The baseline on Arch Linux uses Go 1.27.5, GCC 16.2.1, Clang 23.1.7, pkgconf 3.0.11 and Wireshark/TShark 5.0.1. Packages: `go`, `base-devel`, `pkgconf`, `wireshark-cli` (EPAN headers, libwireshark and libwsutil) and `lua` (provides `liblua.so.5.5` for Arch's libwireshark; no Lua source is needed). The compiler must accept `-std=gnu23`.
 
 ```sh
 go version
