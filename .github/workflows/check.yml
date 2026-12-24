@@ -15,7 +15,7 @@ jobs:
       CC: ${{ matrix.cc }}
     steps:
       - name: Install build and host tools
-        run: pacman -Syu --noconfirm --needed git go clang wireshark-cli
+        run: pacman -Syu --noconfirm --needed git go clang wireshark-cli lua
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
