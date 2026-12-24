@@ -43,6 +43,7 @@ func snapshot(out *C.wb_registry, specs []model.ProtocolSpec) {
 		p.name = C.CString(spec.Name)
 		p.short_name = C.CString(spec.ShortName)
 		p.filter = C.CString(spec.Filter)
+		p.stateful = C.bool(spec.Stateful)
 		p.fields = allocate[C.wb_field](len(spec.Fields))
 		p.field_count = C.uint32_t(len(spec.Fields))
 		fields := unsafe.Slice(p.fields, len(spec.Fields))

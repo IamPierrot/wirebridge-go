@@ -70,6 +70,7 @@ typedef struct {
     wb_heuristic *heuristics;
     uint32_t table_count;
     wb_table *tables;
+    bool stateful;
 } wb_protocol;
 
 typedef struct {
@@ -86,6 +87,8 @@ typedef struct {
     uint32_t layer_count;
     const char *layers[WB_MAX_LAYERS];
     bool can_desegment;
+    uint32_t conversation_id;
+    uint8_t protocol_layer;
 } wb_packet;
 
 // Preorder: depth 1 is a direct child of the protocol. slot indexes fields.

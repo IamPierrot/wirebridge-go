@@ -1,5 +1,7 @@
 # Go dissector API
 
+- [Conversation, capture and frame state](state.md)
+
 - [Child calls and custom dissector tables](child.md)
 
 - [Expert info, generated values, masks and additional field types](fields.md)

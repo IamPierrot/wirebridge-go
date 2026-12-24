@@ -24,6 +24,7 @@ type protocol struct {
 	spec   model.ProtocolSpec
 	fields model.Fields
 	cache  *cache.Cache
+	state  *model.CaptureState
 }
 
 type bundle []protocol
@@ -41,7 +42,7 @@ func Register(s model.ProtocolSpec) error { return plugins.register(s) }
 
 func Freeze() ([]model.ProtocolSpec, error) { return plugins.freeze() }
 
-// Reset swaps the entire cache generation. In-flight callbacks may finish but
+// Reset swaps the cache and state generation. In-flight callbacks may finish but
 // can only insert into their old generation, never into the new capture.
 func Reset() { plugins.reset() }
 
@@ -179,7 +180,7 @@ func (r *registry) freeze() ([]model.ProtocolSpec, error) {
 				return nil, fmt.Errorf("%s setup: %w", s.Filter, err)
 			}
 		}
-		b[i].cache = cache.New(s.Cache)
+		b[i].newGeneration()
 	}
 	r.active.Store(&b)
 	return b.snapshot(), nil
@@ -201,6 +202,14 @@ func (b bundle) snapshot() []model.ProtocolSpec {
 	return specs
 }
 
+func (p *protocol) newGeneration() {
+	if p.spec.Stateful {
+		p.state = new(model.CaptureState)
+	} else {
+		p.cache = cache.New(p.spec.Cache)
+	}
+}
+
 func (r *registry) reset() {
 	b := r.active.Load()
 	if b == nil {
@@ -208,11 +217,11 @@ func (r *registry) reset() {
 	}
 	var next bundle
 	for i := range *b {
-		if (*b)[i].cache != nil {
+		if (*b)[i].cache != nil || (*b)[i].state != nil {
 			if next == nil {
 				next = slices.Clone(*b)
 			}
-			next[i].cache = cache.New(next[i].spec.Cache)
+			next[i].newGeneration()
 		}
 	}
 	if next != nil {

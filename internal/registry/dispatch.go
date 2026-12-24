@@ -35,6 +35,12 @@ func (r *registry) dispatch(id int, p model.Packet, cached bool) (model.Result, 
 	if err != nil {
 		return model.Result{}, err
 	}
+	if proto.state != nil {
+		if p.Number == 0 {
+			return model.Result{}, fmt.Errorf("%w: state requires a frame number", ErrPacket)
+		}
+		return proto.state.Dissect(p, proto.dissect)
+	}
 	if cached && proto.cache != nil {
 		return proto.cache.Dissect(p, proto.dissect)
 	}

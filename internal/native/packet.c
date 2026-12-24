@@ -1,4 +1,5 @@
 #include "native.h"
+#include <epan/conversation.h>
 #include <epan/exceptions.h>
 #include <epan/to_str.h>
 #include <stdatomic.h>
@@ -64,6 +65,10 @@ static int guarded(wb_context *ctx, int32_t heuristic, tvbuff_t *tvb, packet_inf
     TRY {
         wb_packet packet = {0};
         if (snapshot(&packet, tvb, pi)) {
+            if (ctx->spec->stateful) {
+                packet.conversation_id = find_or_create_conversation(pi)->conv_index;
+                packet.protocol_layer = pi->curr_proto_layer_num;
+            }
             int status = wb_dispatch(ctx->id, heuristic, &packet, result);
             if (status == WB_OK && wb_validate(ctx->spec, &packet, result) &&
                 ((result->desegment_length && !result->desegment_offset) || wb_apply(ctx, result, tvb, pi, tree))) {

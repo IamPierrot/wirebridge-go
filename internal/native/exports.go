@@ -49,6 +49,7 @@ func wbGoDispatch(protocol C.uint32_t, heuristic C.int32_t, in *C.wb_packet, out
 		Src: C.GoString(in.src), Dst: C.GoString(in.dst), HasPorts: bool(in.has_ports),
 		SrcPort: uint32(in.src_port), DstPort: uint32(in.dst_port), Visited: bool(in.visited),
 		BufferOffset: int(in.buffer_offset), Selector: uint32(in.selector), StringSelector: C.GoString(in.string_selector),
+		ConversationID: uint32(in.conversation_id), ProtocolLayer: uint8(in.protocol_layer),
 		Layers: make([]string, int(in.layer_count)), Data: C.GoBytes(unsafe.Pointer(in.data), C.int(in.captured)),
 		CanDesegment: bool(in.can_desegment),
 	}

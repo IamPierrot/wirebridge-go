@@ -10,6 +10,8 @@ type (
 	Encoding         = model.Encoding
 	BindingKind      = model.BindingKind
 	CachePolicy      = model.CachePolicy
+	State            = model.State
+	StateScope       = model.StateScope
 	FieldSpec        = model.FieldSpec
 	Binding          = model.Binding
 	TableSpec        = model.TableSpec
@@ -19,6 +21,13 @@ type (
 	Packet           = model.Packet
 	ResultField      = model.ResultField
 	Result           = model.Result
+)
+
+// State namespaces are private to the protocol and current capture.
+const (
+	CaptureScope      = model.CaptureScope
+	ConversationScope = model.ConversationScope
+	FrameScope        = model.FrameScope
 )
 
 // FieldNone groups children. FieldBool occupies one byte. FieldString has a
