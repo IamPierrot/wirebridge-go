@@ -67,6 +67,12 @@ func snapshot(out *C.wb_registry, specs []model.ProtocolSpec) {
 		for j, b := range spec.Bindings {
 			bindings[j] = C.wb_binding{table: C.CString(b.Table), key: C.CString(b.String), number: C.uint32_t(b.Uint), kind: C.uint8_t(b.Kind)}
 		}
+		p.tables = allocate[C.wb_table](len(spec.Tables))
+		p.table_count = C.uint32_t(len(spec.Tables))
+		tables := unsafe.Slice(p.tables, len(spec.Tables))
+		for j, t := range spec.Tables {
+			tables[j] = C.wb_table{table: C.CString(t.Table), name: C.CString(t.Name), kind: C.uint8_t(t.Kind)}
+		}
 		p.heuristics = allocate[C.wb_heuristic](len(spec.Heuristics))
 		p.heuristic_count = C.uint32_t(len(spec.Heuristics))
 		heuristics := unsafe.Slice(p.heuristics, len(spec.Heuristics))
@@ -150,4 +156,7 @@ func batch(out *C.wb_result, id int, result model.Result) {
 		w.data = unsafe.Slice(p, header+s.bytes)[header:]
 	}
 	w.flatten(result.Fields, 1)
+	if len(result.Calls) != 0 {
+		queueCalls(out, result.Calls)
+	}
 }

@@ -1,14 +1,20 @@
 #include "native.h"
 #include <epan/column-utils.h>
 
-void wb_apply(const wb_context *ctx, const wb_result *result, tvbuff_t *tvb,
+bool wb_apply(const wb_context *ctx, const wb_result *result, tvbuff_t *tvb,
               packet_info *pi, proto_tree *tree)
 {
+    wb_target targets[WB_MAX_CALLS];
+    if (result->call_count && !wb_resolve_calls(result, targets)) {
+        return false;
+    }
+    proto_tree *subtree = NULL;
     if (tree) {
         uint32_t length = result->desegment_length ? result->desegment_offset : result->consumed;
         proto_item *root = proto_tree_add_item(tree, ctx->proto, tvb, 0, length, ENC_NA);
         proto_tree *parents[WB_MAX_DEPTH + 1];
-        parents[1] = proto_item_add_subtree(root, ctx->ett);
+        subtree = proto_item_add_subtree(root, ctx->ett);
+        parents[1] = subtree;
         for (uint32_t i = 0; i < result->count; i++) {
             const wb_item *item = &result->fields[i];
             wb_handle *field = &ctx->fields[item->slot];
@@ -30,4 +36,8 @@ void wb_apply(const wb_context *ctx, const wb_result *result, tvbuff_t *tvb,
             col_add_str(pi->cinfo, COL_INFO, result->info);
         }
     }
+    if (result->call_count) {
+        wb_call_children(result, targets, tvb, pi, subtree);
+    }
+    return true;
 }

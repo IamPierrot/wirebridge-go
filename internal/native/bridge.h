@@ -12,6 +12,8 @@
 #define WB_MAX_LAYERS 256u
 #define WB_MAX_PROTOCOLS 64u
 #define WB_MAX_HEURISTICS 16u
+#define WB_MAX_TABLES 32u
+#define WB_MAX_CALLS 32u
 
 enum { WB_OK, WB_REJECT, WB_INVALID, WB_CALLBACK, WB_FAILURE };
 enum { WB_NONE, WB_BOOL, WB_U8, WB_U16, WB_U32, WB_U64, WB_I8, WB_I16,
@@ -50,11 +52,24 @@ typedef struct {
 } wb_heuristic;
 
 typedef struct {
+    char *table, *name;
+    uint8_t kind;
+} wb_table;
+
+typedef struct {
+    char *handle;
+    wb_binding binding;
+    uint32_t offset, length;
+} wb_call;
+
+typedef struct {
     char *name, *short_name, *filter;
     uint32_t field_count, binding_count, heuristic_count;
     wb_field *fields;
     wb_binding *bindings;
     wb_heuristic *heuristics;
+    uint32_t table_count;
+    wb_table *tables;
 } wb_protocol;
 
 typedef struct {
@@ -96,6 +111,9 @@ typedef struct {
     uint32_t desegment_offset;
     int32_t desegment_length;
     wb_value *values;
+    uint32_t call_count;
+    wb_call *calls;
+    char *call_text;
 } wb_result;
 
 bool wb_validate(const wb_protocol *, const wb_packet *, const wb_result *);

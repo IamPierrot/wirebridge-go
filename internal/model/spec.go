@@ -117,6 +117,8 @@ func ValidateSpec(s ProtocolSpec) (Fields, error) {
 		return nil, errors.New("missing Dissect callback")
 	case len(s.Fields) > MaxFields || len(s.Bindings) > MaxFields || len(s.Heuristics) > MaxHeuristics:
 		return nil, errors.New("too many fields, bindings or heuristics")
+	case len(s.Tables) > MaxTables:
+		return nil, errors.New("too many dissector tables")
 	case s.Cache.MaxEntries < 0 || s.Cache.MaxBytes < 0 || s.Cache.Enabled && (s.Cache.MaxEntries == 0 || s.Cache.MaxBytes == 0):
 		return nil, errors.New("enabled cache requires positive entry and byte limits")
 	}
@@ -138,6 +140,11 @@ func ValidateSpec(s ProtocolSpec) (Fields, error) {
 			return nil, fmt.Errorf("duplicate field ID %d", f.ID)
 		}
 		fields[f.ID] = f.Type
+	}
+	for i, t := range s.Tables {
+		if !identifier(t.Table) || !name(t.Name) || t.Kind > BindingString {
+			return nil, fmt.Errorf("table %d: invalid identifier, name or selector type", i)
+		}
 	}
 	for i, b := range s.Bindings {
 		if !validBinding(b) {

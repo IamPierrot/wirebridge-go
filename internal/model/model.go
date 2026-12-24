@@ -10,6 +10,8 @@ const (
 	MaxProtocols  = 64
 	MaxHeuristics = 16
 	MaxLayers     = 256
+	MaxTables     = 32
+	MaxCalls      = 32
 )
 
 // FieldID is unique within a protocol, not across the plugin.
@@ -99,6 +101,23 @@ type Binding struct {
 	String string
 }
 
+// TableSpec registers a named uint32 or case-sensitive string dissector table.
+// Name is the display label; Table is the identifier used by Binding.
+type TableSpec struct {
+	Table string
+	Name  string
+	Kind  BindingKind
+}
+
+// ChildCall queues one subdissection of a nonempty range of Packet.Data.
+// Set either Handle (a registered dissector name) or Binding, never both.
+type ChildCall struct {
+	Handle  string
+	Binding Binding
+	Offset  int
+	Length  int
+}
+
 // HeuristicBinding names a predicate on a parent protocol. A match triggers Dissect.
 type HeuristicBinding struct {
 	Parent  string
@@ -119,6 +138,7 @@ type ProtocolSpec struct {
 	Setup      func() error
 	Dissect    func(Packet) (Result, error)
 	Cache      CachePolicy
+	Tables     []TableSpec
 }
 
 // Packet is a Go-owned snapshot. Treat Data and Layers as read-only. Only Data,
@@ -171,4 +191,5 @@ type Result struct {
 	// of the incomplete PDU and the number of additional bytes needed.
 	DesegmentOffset int
 	DesegmentLength int // Zero for no request; positive or DesegmentOneMoreSegment otherwise.
+	Calls           []ChildCall
 }

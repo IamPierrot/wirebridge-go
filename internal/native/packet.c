@@ -65,11 +65,8 @@ static int guarded(wb_context *ctx, int32_t heuristic, tvbuff_t *tvb, packet_inf
         wb_packet packet = {0};
         if (snapshot(&packet, tvb, pi)) {
             int status = wb_dispatch(ctx->id, heuristic, &packet, result);
-            if (status == WB_OK && wb_validate(ctx->spec, &packet, result)) {
-                // EPAN removes the protocol layer when no PDU is complete.
-                if (!result->desegment_length || result->desegment_offset) {
-                    wb_apply(ctx, result, tvb, pi, tree);
-                }
+            if (status == WB_OK && wb_validate(ctx->spec, &packet, result) &&
+                ((result->desegment_length && !result->desegment_offset) || wb_apply(ctx, result, tvb, pi, tree))) {
                 if (result->desegment_length) {
                     pi->desegment_offset = (int)result->desegment_offset;
                     pi->desegment_len = result->desegment_length == WB_ONE_MORE_SEGMENT
