@@ -50,6 +50,7 @@ func wbGoDispatch(protocol C.uint32_t, heuristic C.int32_t, in *C.wb_packet, out
 		SrcPort: uint32(in.src_port), DstPort: uint32(in.dst_port), Visited: bool(in.visited),
 		BufferOffset: int(in.buffer_offset), Selector: uint32(in.selector), StringSelector: C.GoString(in.string_selector),
 		Layers: make([]string, int(in.layer_count)), Data: C.GoBytes(unsafe.Pointer(in.data), C.int(in.captured)),
+		CanDesegment: bool(in.can_desegment),
 	}
 	for i := range p.Layers {
 		p.Layers[i] = C.GoString(in.layers[i])

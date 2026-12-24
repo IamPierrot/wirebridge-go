@@ -5,7 +5,8 @@ void wb_apply(const wb_context *ctx, const wb_result *result, tvbuff_t *tvb,
               packet_info *pi, proto_tree *tree)
 {
     if (tree) {
-        proto_item *root = proto_tree_add_item(tree, ctx->proto, tvb, 0, result->consumed, ENC_NA);
+        uint32_t length = result->desegment_length ? result->desegment_offset : result->consumed;
+        proto_item *root = proto_tree_add_item(tree, ctx->proto, tvb, 0, length, ENC_NA);
         proto_tree *parents[WB_MAX_DEPTH + 1];
         parents[1] = proto_item_add_subtree(root, ctx->ett);
         for (uint32_t i = 0; i < result->count; i++) {

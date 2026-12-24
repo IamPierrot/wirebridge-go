@@ -26,12 +26,26 @@ bool wb_validate(const wb_protocol *spec, const wb_packet *packet, const wb_resu
         (result->info && strnlen(result->info, WB_MAX_TEXT + 1) > WB_MAX_TEXT)) {
         return false;
     }
+    uint32_t limit = packet->captured;
+    if (result->desegment_length) {
+        if (!packet->can_desegment || packet->reported != limit || result->consumed != limit ||
+            result->desegment_offset >= limit || (!result->desegment_offset && result->count)) {
+            return false;
+        }
+        uint32_t room = WB_MAX_PAYLOAD - (limit - result->desegment_offset);
+        if (!room || result->desegment_length < WB_ONE_MORE_SEGMENT || result->desegment_length > (int32_t)room) {
+            return false;
+        }
+        limit = result->desegment_offset;
+    } else if (result->desegment_offset) {
+        return false;
+    }
     uint32_t depth = 0;
     for (uint32_t i = 0; i < result->count; i++) {
         const wb_item *item = &result->fields[i];
         if (!item->depth || item->depth > depth + 1 || item->depth > WB_MAX_DEPTH ||
-            item->slot >= spec->field_count || item->offset > packet->captured ||
-            item->length > packet->captured - item->offset ||
+            item->slot >= spec->field_count || item->offset > limit ||
+            item->length > limit - item->offset ||
             !valid_length(&spec->fields[item->slot], packet->data + item->offset, item->length)) {
             return false;
         }

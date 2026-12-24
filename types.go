@@ -53,8 +53,12 @@ const (
 	EncodingASCII        = model.EncodingASCII
 )
 
-// BindingKind selects which value in Binding identifies the table entry.
+// BindingDecodeAs offers the protocol without claiming a default selector.
 const (
-	BindingUint   = model.BindingUint
-	BindingString = model.BindingString
+	BindingUint     = model.BindingUint
+	BindingString   = model.BindingString
+	BindingDecodeAs = model.BindingDecodeAs
 )
+
+// DesegmentOneMoreSegment requests more TCP data before the PDU size is known.
+const DesegmentOneMoreSegment = model.DesegmentOneMoreSegment

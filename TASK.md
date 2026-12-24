@@ -324,8 +324,8 @@ func main() {}
 
 Start only after Gate D. Prioritize features needed by actual dissectors; do not delay v0.2.
 
-- [ ] Decode As registration and selectable dissector handles.
-- [ ] TCP desegmentation/reassembly: expose requested offset/length and consumed-length semantics using the correct native reassembly APIs. Test segmented PDUs, multiple PDUs per segment, retransmission, and out-of-order traffic. Do not replace the TCP stack.
+- [x] Decode As registration and selectable dissector handles.
+- [x] TCP desegmentation/reassembly: expose requested offset/length and consumed-length semantics using the correct native reassembly APIs. Test segmented PDUs, multiple PDUs per segment, retransmission, and out-of-order traffic. Do not replace the TCP stack.
 - [ ] Expert info (severity/group/message), generated fields, explicit typed values not directly present in the tvb, bitmasks, and value-string display. Validate field registration and offsets.
 - [ ] Child-dissector calls/dispatch through native tables and custom table registration. Queue C operations to apply after the runtime callback, prevent exceptions from crossing the Go stack, and define nested-call semantics.
 - [ ] Conversation and capture/frame state APIs, with state keys/lifetimes, redissection/idempotency, and cleanup. Do not retain tvbuff pointers.

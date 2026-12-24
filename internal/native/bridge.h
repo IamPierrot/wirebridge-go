@@ -18,7 +18,8 @@ enum { WB_NONE, WB_BOOL, WB_U8, WB_U16, WB_U32, WB_U64, WB_I8, WB_I16,
        WB_I32, WB_I64, WB_STRING, WB_CSTRING, WB_BYTES };
 enum { WB_DEFAULT, WB_BIG, WB_LITTLE, WB_UTF8, WB_ASCII };
 enum { WB_BASE_NONE, WB_DEC, WB_HEX };
-enum { WB_UINT, WB_STR };
+enum { WB_UINT, WB_STR, WB_DECODE_AS };
+enum { WB_ONE_MORE_SEGMENT = -1 };
 
 typedef struct {
     uint32_t id;
@@ -59,6 +60,7 @@ typedef struct {
     bool has_ports, visited;
     uint32_t layer_count;
     const char *layers[WB_MAX_LAYERS];
+    bool can_desegment;
 } wb_packet;
 
 // Preorder: depth 1 is a direct child of the protocol. slot indexes fields.
@@ -70,6 +72,8 @@ typedef struct {
     uint32_t consumed, count;
     char *protocol, *info;
     wb_item *fields;
+    uint32_t desegment_offset;
+    int32_t desegment_length;
 } wb_result;
 
 bool wb_validate(const wb_protocol *, const wb_packet *, const wb_result *);

@@ -92,14 +92,16 @@ func (b bundle) checkConflicts(s model.ProtocolSpec) error {
 	tables := make(map[string]model.BindingKind)
 	conflicts := func(v model.Binding) bool {
 		kind, ok := tables[v.Table]
-		return bindings[v] || ok && kind != v.Kind
+		return bindings[v] || v.Kind != model.BindingDecodeAs && ok && kind != v.Kind
 	}
 	for _, v := range s.Bindings {
 		if conflicts(v) {
 			return fmt.Errorf("conflicting binding in %q", v.Table)
 		}
 		bindings[v] = true
-		tables[v.Table] = v.Kind
+		if v.Kind != model.BindingDecodeAs {
+			tables[v.Table] = v.Kind
+		}
 	}
 	count := len(s.Heuristics)
 	for i := range b {
@@ -113,7 +115,7 @@ func (b bundle) checkConflicts(s model.ProtocolSpec) error {
 			}
 		}
 		for _, v := range prior.Bindings {
-			if conflicts(v) {
+			if v.Kind != model.BindingDecodeAs && conflicts(v) {
 				return fmt.Errorf("conflicting binding in %q", v.Table)
 			}
 		}

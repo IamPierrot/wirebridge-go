@@ -11,6 +11,9 @@ func ValidatePacket(p Packet) error {
 	if p.CapturedLength != len(p.Data) || len(p.Data) > MaxPayload || p.ReportedLength < 0 {
 		return errors.New("invalid captured or reported length")
 	}
+	if p.CanDesegment && p.ReportedLength != p.CapturedLength {
+		return errors.New("cannot desegment a truncated TCP buffer")
+	}
 	if !text(p.Src) || !text(p.Dst) || !text(p.StringSelector) || len(p.Layers) > MaxLayers {
 		return errors.New("invalid packet metadata")
 	}
@@ -29,6 +32,21 @@ func (fields Fields) Validate(r Result, data []byte) error {
 	}
 	if r.Consumed <= 0 || r.Consumed > len(data) || len(data) > MaxPayload {
 		return errors.New("consumed length outside captured data")
+	}
+	if r.DesegmentLength != 0 {
+		if r.Consumed != len(data) || r.DesegmentOffset < 0 || r.DesegmentOffset >= len(data) {
+			return errors.New("invalid TCP consumed length or incomplete PDU offset")
+		}
+		room := MaxPayload - (len(data) - r.DesegmentOffset)
+		if room == 0 || r.DesegmentLength < DesegmentOneMoreSegment || r.DesegmentLength > room {
+			return errors.New("invalid TCP desegmentation length")
+		}
+		if r.DesegmentOffset == 0 && len(r.Fields) != 0 {
+			return errors.New("fields without a complete TCP PDU")
+		}
+		data = data[:r.DesegmentOffset]
+	} else if r.DesegmentOffset != 0 {
+		return errors.New("TCP desegmentation offset without a length")
 	}
 	if !text(r.Protocol) || !text(r.Info) {
 		return errors.New("invalid protocol or info column")

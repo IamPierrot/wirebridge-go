@@ -57,6 +57,7 @@ type BindingKind uint8
 const (
 	BindingUint BindingKind = iota
 	BindingString
+	BindingDecodeAs
 )
 
 // CachePolicy opts deterministic callbacks into per-protocol memoization.
@@ -125,6 +126,7 @@ type Packet struct {
 	BufferOffset   int // Negative when the source range is unknown (cache bypass).
 	Selector       uint32
 	StringSelector string
+	CanDesegment   bool // TCP can reassemble this buffer; false for truncated captures.
 }
 
 // ResultField describes a range relative to Packet.Data, even for children.
@@ -136,6 +138,9 @@ type ResultField struct {
 	Children []ResultField
 }
 
+// DesegmentOneMoreSegment asks TCP for another segment when the PDU length is unknown.
+const DesegmentOneMoreSegment = -1
+
 // Result rejects the packet by default. Acceptance consumes at least one byte.
 // Empty Protocol uses ShortName; empty Info leaves the existing column alone.
 type Result struct {
@@ -144,4 +149,9 @@ type Result struct {
 	Protocol string
 	Info     string
 	Fields   []ResultField
+
+	// To request TCP reassembly, consume the entire buffer and give the start
+	// of the incomplete PDU and the number of additional bytes needed.
+	DesegmentOffset int
+	DesegmentLength int // Zero for no request; positive or DesegmentOneMoreSegment otherwise.
 }

@@ -89,9 +89,13 @@ func flatten(dst []C.wb_item, fields []model.ResultField, ids map[model.FieldID]
 
 func batch(out *C.wb_result, id int, result model.Result) {
 	out.consumed = C.uint32_t(result.Consumed)
-	out.protocol = C.CString(result.Protocol)
-	if result.Info != "" {
-		out.info = C.CString(result.Info)
+	out.desegment_offset = C.uint32_t(result.DesegmentOffset)
+	out.desegment_length = C.int32_t(result.DesegmentLength)
+	if result.DesegmentLength == 0 || result.DesegmentOffset != 0 {
+		out.protocol = C.CString(result.Protocol)
+		if result.Info != "" {
+			out.info = C.CString(result.Info)
+		}
 	}
 	n := itemCount(result.Fields)
 	out.fields = allocate[C.wb_item](n)

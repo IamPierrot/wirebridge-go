@@ -24,6 +24,7 @@ static bool snapshot(wb_packet *p, tvbuff_t *tvb, packet_info *pi)
         return false;
     }
     p->reported = tvb_reported_length(tvb);
+    p->can_desegment = pi->ptype == PT_TCP && pi->can_desegment && p->captured == p->reported;
     p->data = p->captured ? tvb_get_ptr(tvb, 0, p->captured) : NULL;
     unsigned offset = tvb_raw_offset(tvb);
     p->buffer_offset = offset <= INT32_MAX ? (int32_t)offset : -1;
@@ -65,7 +66,15 @@ static int guarded(wb_context *ctx, int32_t heuristic, tvbuff_t *tvb, packet_inf
         if (snapshot(&packet, tvb, pi)) {
             int status = wb_dispatch(ctx->id, heuristic, &packet, result);
             if (status == WB_OK && wb_validate(ctx->spec, &packet, result)) {
-                wb_apply(ctx, result, tvb, pi, tree);
+                // EPAN removes the protocol layer when no PDU is complete.
+                if (!result->desegment_length || result->desegment_offset) {
+                    wb_apply(ctx, result, tvb, pi, tree);
+                }
+                if (result->desegment_length) {
+                    pi->desegment_offset = (int)result->desegment_offset;
+                    pi->desegment_len = result->desegment_length == WB_ONE_MORE_SEGMENT
+                        ? DESEGMENT_ONE_MORE_SEGMENT : (uint32_t)result->desegment_length;
+                }
                 consumed = (int)result->consumed;
             } else if (status != WB_REJECT) {
                 wb_diagnostic(ctx->spec->filter, status == WB_CALLBACK ? "callback failed" : "invalid packet or result");

@@ -67,6 +67,8 @@ func validBinding(b Binding) bool {
 		return false
 	}
 	switch b.Kind {
+	case BindingDecodeAs:
+		return b.Uint == 0 && b.String == ""
 	case BindingUint:
 		if b.String != "" {
 			return false

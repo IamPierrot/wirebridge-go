@@ -112,10 +112,15 @@ void wb_register(void)
     register_cleanup_routine(reset_capture);
 }
 
-static bool valid_binding(const wb_binding *b)
+static bool valid_binding(const wb_binding *b, const char *description)
 {
-    if (!find_dissector_table(b->table)) {
+    dissector_table_t table = find_dissector_table(b->table);
+    if (!table || (dissector_table_supports_decode_as(table) &&
+                   dissector_table_get_dissector_handle(table, description))) {
         return false;
+    }
+    if (b->kind == WB_DECODE_AS) {
+        return dissector_table_supports_decode_as(table) && !b->number && (!b->key || !*b->key);
     }
     switch (get_dissector_table_selector_type(b->table)) {
     case FT_UINT8:  return b->kind == WB_UINT && b->number <= UINT8_MAX;
@@ -151,8 +156,8 @@ static void bind_protocol(wb_context *ctx)
         return;
     }
     for (uint32_t j = 0; j < spec->binding_count; j++) {
-        if (!valid_binding(&spec->bindings[j])) {
-            wb_diagnostic(spec->bindings[j].table, "unknown table, selector mismatch or out of range");
+        if (!valid_binding(&spec->bindings[j], spec->short_name)) {
+            wb_diagnostic(spec->bindings[j].table, "invalid table, selector or Decode As registration");
             return;
         }
     }
@@ -166,7 +171,9 @@ static void bind_protocol(wb_context *ctx)
     ctx->handle = register_dissector_with_data(spec->filter, wb_dissect, ctx->proto, ctx);
     for (uint32_t j = 0; j < spec->binding_count; j++) {
         const wb_binding *b = &spec->bindings[j];
-        if (b->kind == WB_UINT) {
+        if (b->kind == WB_DECODE_AS) {
+            dissector_add_for_decode_as(b->table, ctx->handle);
+        } else if (b->kind == WB_UINT) {
             dissector_add_uint(b->table, b->number, ctx->handle);
         } else {
             dissector_add_string(b->table, b->key, ctx->handle);

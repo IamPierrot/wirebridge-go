@@ -50,6 +50,9 @@ func (proto *protocol) dissect(p model.Packet) (result model.Result, err error) 
 	if !result.Accepted {
 		return model.Result{}, nil
 	}
+	if result.DesegmentLength != 0 && !p.CanDesegment {
+		return model.Result{}, fmt.Errorf("%w: TCP desegmentation unavailable", ErrResult)
+	}
 	if err := proto.fields.Validate(result, p.Data); err != nil {
 		return model.Result{}, fmt.Errorf("%w: %w", ErrResult, err)
 	}

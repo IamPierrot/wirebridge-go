@@ -79,6 +79,7 @@ func TestTypedBindings(t *testing.T) {
 		{Table: "udp.port", Uint: 65535}, {Table: "tcp.port"}, {Table: "ethertype", Uint: 0x800},
 		{Table: "ip.proto", Uint: 255}, {Table: "media_type", Kind: BindingString, String: "application/x-ex"},
 		{Table: "dynamic.table", Uint: math.MaxUint32},
+		{Table: "tcp.port", Kind: BindingDecodeAs},
 	} {
 		if !validBinding(b) {
 			t.Errorf("unexpectedly rejected %+v", b)
@@ -88,7 +89,8 @@ func TestTypedBindings(t *testing.T) {
 		{}, {Table: "udp.port == 9000"}, {Table: "tcp.port", Uint: 65536}, {Table: "ip.proto", Uint: 256},
 		{Table: "ethertype", Uint: 65536}, {Table: "udp.port", Kind: BindingString, String: "9000"},
 		{Table: "media_type", Uint: 1}, {Table: "media_type", Kind: BindingString},
-		{Table: "media_type", Kind: BindingString, String: "bad\x00"}, {Table: "foo", Kind: 2},
+		{Table: "media_type", Kind: BindingString, String: "bad\x00"}, {Table: "foo", Kind: math.MaxUint8},
+		{Table: "tcp.port", Kind: BindingDecodeAs, Uint: 123}, {Table: "foo", Kind: BindingDecodeAs, String: "x"},
 		{Table: "foo", Kind: BindingString, Uint: 3, String: "x"}, {Table: "foo", String: "x"},
 	} {
 		if validBinding(b) {

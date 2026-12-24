@@ -17,7 +17,7 @@ type identity struct {
 	number, srcPort, dstPort, selector uint32
 	src, dst, stringSelector           string
 	reported, offset                   int
-	hasPorts, visited                  bool
+	hasPorts, visited, canDesegment    bool
 }
 
 type entry struct {
@@ -53,8 +53,11 @@ func (c *Cache) Dissect(p model.Packet, decode func(model.Packet) (model.Result,
 	if c == nil || p.Number == 0 || p.BufferOffset < 0 || len(p.Data) == 0 || len(p.Data) > c.policy.MaxBytes {
 		return decode(p)
 	}
-	id := identity{p.Number, p.SrcPort, p.DstPort, p.Selector, p.Src, p.Dst, p.StringSelector,
-		p.ReportedLength, p.BufferOffset, p.HasPorts, p.Visited}
+	id := identity{
+		number: p.Number, srcPort: p.SrcPort, dstPort: p.DstPort, selector: p.Selector,
+		src: p.Src, dst: p.Dst, stringSelector: p.StringSelector, reported: p.ReportedLength,
+		offset: p.BufferOffset, hasPorts: p.HasPorts, visited: p.Visited, canDesegment: p.CanDesegment,
+	}
 	var h maphash.Hash
 	h.SetSeed(c.seed)
 	maphash.WriteComparable(&h, id)
