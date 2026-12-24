@@ -1,5 +1,7 @@
 # Go dissector API
 
+- [Preferences and configurable ports](prefs.md)
+
 - [Conversation, capture and frame state](state.md)
 
 - [Child calls and custom dissector tables](child.md)

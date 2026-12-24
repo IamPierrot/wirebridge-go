@@ -140,6 +140,8 @@ type ProtocolSpec struct {
 	Cache      CachePolicy
 	Tables     []TableSpec
 	Stateful   bool // Supply Packet.State during Dissect and bypass the result cache.
+
+	Preferences []PreferenceSpec
 }
 
 // Packet is a Go-owned snapshot. Treat Data and Layers as read-only. Only Data,
@@ -163,6 +165,7 @@ type Packet struct {
 	ConversationID uint32 // EPAN conversation index for stateful protocols; zero is valid.
 	ProtocolLayer  uint8  // Occurrence of a stateful protocol within the frame.
 	State          State  // Only during a stateful Dissect; never retain or share it.
+	Preferences    Preferences
 }
 
 // ResultField describes a range relative to Packet.Data, even for children.

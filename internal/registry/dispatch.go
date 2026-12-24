@@ -49,6 +49,7 @@ func (r *registry) dispatch(id int, p model.Packet, cached bool) (model.Result, 
 
 func (proto *protocol) dissect(p model.Packet) (result model.Result, err error) {
 	defer recoverCallback(&err)
+	p.Preferences = proto.prefs
 	result, err = proto.spec.Dissect(p)
 	if err != nil {
 		return model.Result{}, fmt.Errorf("%w: %w", ErrCallback, err)
@@ -77,6 +78,7 @@ func (r *registry) match(id, index int, p model.Packet) (matched bool, err error
 		return false, fmt.Errorf("%w: unknown heuristic slot %d", ErrRegistry, index)
 	}
 	defer recoverCallback(&err)
+	p.Preferences = proto.prefs
 	matched, err = proto.spec.Heuristics[index].Match(p)
 	if err != nil {
 		return false, fmt.Errorf("%w: %w", ErrCallback, err)

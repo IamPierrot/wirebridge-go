@@ -25,6 +25,7 @@ type protocol struct {
 	fields model.Fields
 	cache  *cache.Cache
 	state  *model.CaptureState
+	prefs  model.Preferences
 }
 
 type bundle []protocol
@@ -54,6 +55,7 @@ func cloneSpec(s model.ProtocolSpec) model.ProtocolSpec {
 	s.Bindings = slices.Clone(s.Bindings)
 	s.Tables = slices.Clone(s.Tables)
 	s.Heuristics = slices.Clone(s.Heuristics)
+	s.Preferences = slices.Clone(s.Preferences)
 	return s
 }
 
@@ -108,7 +110,7 @@ func (b bundle) checkConflicts(s model.ProtocolSpec) error {
 		kind, ok := tables[v.Table]
 		return bindings[v] || v.Kind != model.BindingDecodeAs && ok && kind != v.Kind
 	}
-	for _, v := range s.Bindings {
+	for v := range selectors(&s) {
 		if conflicts(v) {
 			return fmt.Errorf("conflicting binding in %q", v.Table)
 		}
@@ -138,7 +140,7 @@ func (b bundle) checkConflicts(s model.ProtocolSpec) error {
 				return fmt.Errorf("conflicting table %q", t.Table)
 			}
 		}
-		for _, v := range prior.Bindings {
+		for v := range selectors(prior) {
 			if v.Kind != model.BindingDecodeAs && conflicts(v) {
 				return fmt.Errorf("conflicting binding in %q", v.Table)
 			}
@@ -181,6 +183,7 @@ func (r *registry) freeze() ([]model.ProtocolSpec, error) {
 			}
 		}
 		b[i].newGeneration()
+		b[i].prefs = model.NewPreferences(s.Preferences, nil)
 	}
 	r.active.Store(&b)
 	return b.snapshot(), nil
@@ -211,6 +214,8 @@ func (p *protocol) newGeneration() {
 }
 
 func (r *registry) reset() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	b := r.active.Load()
 	if b == nil {
 		return

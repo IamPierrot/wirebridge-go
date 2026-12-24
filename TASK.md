@@ -329,7 +329,7 @@ Start only after Gate D. Prioritize features needed by actual dissectors; do not
 - [x] Expert info (severity/group/message), generated fields, explicit typed values not directly present in the tvb, bitmasks, and value-string display. Validate field registration and offsets.
 - [x] Child-dissector calls/dispatch through native tables and custom table registration. Queue C operations to apply after the runtime callback, prevent exceptions from crossing the Go stack, and define nested-call semantics.
 - [x] Conversation and capture/frame state APIs, with state keys/lifetimes, redissection/idempotency, and cleanup. Do not retain tvbuff pointers.
-- [ ] Preferences (ports and other supported settings), idempotent handoff updates, and cache invalidation. Consider taps/postdissectors only if needed, in separate tasks.
+- [x] Preferences (ports and other supported settings), idempotent handoff updates, and cache invalidation. Consider taps/postdissectors only if needed, in separate tasks.
 - [x] Additional field types: IPv4/IPv6/MAC, float/double, time, bitfields, and other verified FT_* types. Expose only tested types.
 
 ## 11. Embedded Python Backend (P3, Separate Release)

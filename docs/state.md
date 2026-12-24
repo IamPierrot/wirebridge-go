@@ -49,8 +49,10 @@ and replay history together. In-flight callbacks finish against the old state.
 ## Redissection and concurrency
 
 A validated, accepted Go result commits the staged changes atomically, before
-native result application. Rejection, callback error, panic or invalid Go result
-commits nothing. These unsuccessful attempts are not remembered. A later
+native result application. Rejection, callback error, panic, invalid Go results
+and TCP requests without a complete prefix commit nothing. Changing a protocol
+preference starts a fresh state history; repeating the same handoff does not.
+A later
 native application failure does not undo a successful Go commit.
 
 The first accepted observation determines the order, even if frames arrive out

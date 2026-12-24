@@ -122,6 +122,9 @@ func ValidateSpec(s ProtocolSpec) (Fields, error) {
 	case s.Cache.MaxEntries < 0 || s.Cache.MaxBytes < 0 || s.Cache.Enabled && (s.Cache.MaxEntries == 0 || s.Cache.MaxBytes == 0):
 		return nil, errors.New("enabled cache requires positive entry and byte limits")
 	}
+	if err := validatePreferences(s.Filter, s.Preferences); err != nil {
+		return nil, err
+	}
 	fields := make(Fields, len(s.Fields))
 	prefix := s.Filter + "."
 	valueCount := 0

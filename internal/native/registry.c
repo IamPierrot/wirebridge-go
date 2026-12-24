@@ -10,7 +10,7 @@ static bool register_spec(wb_context *ctx, const wb_protocol *spec, uint32_t id)
     if (proto_get_id_by_filter_name(spec->filter) != -1 || proto_get_id_by_short_name(spec->short_name) != -1 ||
         proto_registrar_get_byname(spec->filter) || find_dissector(spec->filter) ||
         spec->field_count > WB_MAX_FIELDS || spec->binding_count > WB_MAX_FIELDS ||
-        spec->heuristic_count > WB_MAX_HEURISTICS) {
+        spec->heuristic_count > WB_MAX_HEURISTICS || spec->preference_count > WB_MAX_PREFERENCES) {
         return false;
     }
     // EPAN treats duplicate long names as fatal and has no lookup by long name.
@@ -29,6 +29,9 @@ static bool register_spec(wb_context *ctx, const wb_protocol *spec, uint32_t id)
         register_dissector_table(t->table, t->name, ctx->proto,
                                  t->kind == WB_UINT ? FT_UINT32 : FT_STRING,
                                  t->kind == WB_UINT ? BASE_DEC : STRING_CASE_SENSITIVE);
+    }
+    if (spec->preference_count && !wb_register_preferences(ctx, spec)) {
+        return false;
     }
     ctx->spec = spec;
     return true;
@@ -148,11 +151,16 @@ static void bind_protocol(wb_context *ctx)
 
 void wb_handoff(void)
 {
-    if (bound) {
-        return;
+    if (!bound) {
+        bound = true;
+        for (uint32_t i = 0; i < registry.count; i++) {
+            bind_protocol(&contexts[i]);
+        }
     }
-    bound = true;
     for (uint32_t i = 0; i < registry.count; i++) {
-        bind_protocol(&contexts[i]);
+        wb_context *ctx = &contexts[i];
+        if (ctx->handle && ctx->spec->preference_count) {
+            wb_apply_preferences(ctx);
+        }
     }
 }

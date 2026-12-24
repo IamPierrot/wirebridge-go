@@ -14,6 +14,7 @@
 #define WB_MAX_HEURISTICS 16u
 #define WB_MAX_TABLES 32u
 #define WB_MAX_CALLS 32u
+#define WB_MAX_PREFERENCES 64u
 
 enum { WB_OK, WB_REJECT, WB_INVALID, WB_CALLBACK, WB_FAILURE };
 enum { WB_NONE, WB_BOOL, WB_U8, WB_U16, WB_U32, WB_U64, WB_I8, WB_I16,
@@ -51,6 +52,17 @@ typedef struct {
     bool enabled;
 } wb_heuristic;
 
+enum { WB_PREF_BOOL, WB_PREF_UINT, WB_PREF_STRING, WB_PREF_PORT };
+
+typedef struct {
+    const char *name, *title, *description, *table;
+    uint8_t kind;
+    bool enabled;
+    uint32_t number;
+    const char *text;
+    uint32_t bound_port;
+} wb_preference;
+
 typedef struct {
     char *table, *name;
     uint8_t kind;
@@ -71,6 +83,8 @@ typedef struct {
     uint32_t table_count;
     wb_table *tables;
     bool stateful;
+    uint32_t preference_count;
+    wb_preference *preferences;
 } wb_protocol;
 
 typedef struct {
@@ -123,6 +137,7 @@ bool wb_validate(const wb_protocol *, const wb_packet *, const wb_result *);
 int wb_freeze(wb_registry *);
 int wb_dispatch(uint32_t, int32_t, wb_packet *, wb_result *);
 int wb_reset(void);
+int wb_preferences(uint32_t, uint32_t, wb_preference *);
 void wb_release(wb_result *);
 
 #endif

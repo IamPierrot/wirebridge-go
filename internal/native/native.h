@@ -31,6 +31,8 @@ typedef union {
 } wb_target;
 void wb_register(void);
 void wb_handoff(void);
+bool wb_register_preferences(wb_context *, const wb_protocol *);
+void wb_apply_preferences(wb_context *);
 int wb_dissect(tvbuff_t *, packet_info *, proto_tree *, void *, void *);
 int wb_run(wb_context *, int32_t, tvbuff_t *, packet_info *, proto_tree *);
 bool wb_check_tables(const wb_registry *);
