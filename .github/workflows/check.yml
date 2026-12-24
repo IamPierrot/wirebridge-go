@@ -1,0 +1,38 @@
+name: Go EPAN plugin
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    strategy:
+      matrix:
+        cc: [gcc, clang]
+        go: ['1.27']
+        wireshark: ['5.0']
+    env:
+      CC: ${{ matrix.cc }}
+    steps:
+      - name: Install build and host tools
+        run: pacman -Syu --noconfirm --needed git go clang wireshark-cli lua
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check ABI and run as an unprivileged plugin user
+        shell: bash
+        run: |
+          set -euo pipefail
+          go version | grep -F 'go${{ matrix.go }}.'
+          pkg-config --modversion wireshark | grep -F '${{ matrix.wireshark }}.'
+          useradd -m tester
+          chown -R tester "$GITHUB_WORKSPACE"
+          runuser -u tester -- env CC="$CC" bash -euc '
+            test -z "$(gofmt -l .)"
+            go vet ./...
+            go test ./...
+            go test -race ./internal/model ./internal/registry ./internal/cache
+            sh tests/abi.sh
+            sh tests/native/run.sh
+            go test -tags=integration -count=1 ./tests/integration
+          '
