@@ -1,0 +1,7 @@
+*.so
+*.a
+*.o
+*.test
+/demo.h
+/examples/*/*.h
+/testdata/*.pcapng
