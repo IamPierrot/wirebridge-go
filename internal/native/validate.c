@@ -55,12 +55,31 @@ static bool valid_value(const wb_field *field, const wb_value *v, const uint8_t 
     }
 }
 
+static bool valid_name(const char *s)
+{
+    return s && *s && strnlen(s, WB_MAX_TEXT + 1) <= WB_MAX_TEXT;
+}
+
+static bool valid_call(const wb_call *call, uint32_t captured)
+{
+    if (call->offset > captured || !call->length || call->length > captured - call->offset) {
+        return false;
+    }
+    const wb_binding *b = &call->binding;
+    if (call->handle) {
+        return valid_name(call->handle) && !b->table && !b->key && !b->number && b->kind == WB_UINT;
+    }
+    return valid_name(b->table) && ((b->kind == WB_UINT && !b->key) ||
+                                    (b->kind == WB_STR && !b->number && valid_name(b->key)));
+}
+
 bool wb_validate(const wb_protocol *spec, const wb_packet *packet, const wb_result *result)
 {
     if (!spec || !packet || !result || !packet->data || packet->captured > WB_MAX_PAYLOAD ||
         !result->consumed || result->consumed > packet->captured ||
         spec->field_count > WB_MAX_FIELDS || (spec->field_count && !spec->fields) ||
         result->count > WB_MAX_FIELDS || (result->count && !result->fields) ||
+        result->call_count > WB_MAX_CALLS || (result->call_count && !result->calls) ||
         (result->protocol && strnlen(result->protocol, WB_MAX_TEXT + 1) > WB_MAX_TEXT) ||
         (result->info && strnlen(result->info, WB_MAX_TEXT + 1) > WB_MAX_TEXT)) {
         return false;
@@ -78,6 +97,11 @@ bool wb_validate(const wb_protocol *spec, const wb_packet *packet, const wb_resu
         limit = result->desegment_offset;
     } else if (result->desegment_offset) {
         return false;
+    }
+    for (uint32_t i = 0; i < result->call_count; i++) {
+        if (!valid_call(&result->calls[i], limit)) {
+            return false;
+        }
     }
     uint32_t depth = 0;
     for (uint32_t i = 0; i < result->count; i++) {
@@ -99,6 +123,8 @@ void wb_release(wb_result *result)
 {
     free(result->fields);
     free(result->values);
+    free(result->calls);
+    free(result->call_text);
     free(result->protocol);
     free(result->info);
     *result = (wb_result){0};

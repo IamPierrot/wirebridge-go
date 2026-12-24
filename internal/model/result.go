@@ -51,6 +51,21 @@ func (fields Fields) Validate(r Result, data []byte) error {
 	if !text(r.Protocol) || !text(r.Info) {
 		return errors.New("invalid protocol or info column")
 	}
+	if len(r.Calls) > MaxCalls {
+		return errors.New("too many child calls")
+	}
+	for i, c := range r.Calls {
+		if c.Offset < 0 || c.Offset > len(data) || c.Length <= 0 || c.Length > len(data)-c.Offset {
+			return fmt.Errorf("child %d outside captured data", i)
+		}
+		if c.Handle != "" {
+			if !name(c.Handle) || c.Binding != (Binding{}) {
+				return fmt.Errorf("child %d: invalid or ambiguous handle", i)
+			}
+		} else if c.Binding.Kind == BindingDecodeAs || !validBinding(c.Binding) {
+			return fmt.Errorf("child %d: invalid table selector", i)
+		}
+	}
 	remaining := MaxFields
 	return fields.walk(r.Fields, data, 1, &remaining)
 }

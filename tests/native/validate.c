@@ -103,6 +103,50 @@ static void check_values(void)
     assert(!wb_validate(&spec, &p, &r));
 }
 
+static void check_child_calls(void)
+{
+    const uint8_t data[] = {1, 2};
+    wb_packet p = {.data = data, .captured = sizeof data, .reported = UINT32_MAX};
+    wb_protocol spec = {0};
+    wb_call calls[] = {
+        {.handle = "data", .length = 2},
+        {.binding = {.table = "ex.number", .number = UINT32_MAX}, .length = 1},
+        {.binding = {.table = "ex.name", .kind = WB_STR, .key = "ok"}, .offset = 1, .length = 1},
+    };
+    wb_result r = {.consumed = 2, .call_count = 3, .calls = calls};
+    assert(wb_validate(&spec, &p, &r));
+    const wb_call bad[] = {
+        {.length = 1},
+        {.handle = "data", .offset = UINT32_MAX, .length = 1},
+        {.handle = "data", .offset = 1, .length = UINT32_MAX},
+        {.handle = "data", .length = 0},
+        {.handle = "data", .binding = {.table = "ex.number"}, .length = 1},
+        {.binding = {.table = "ex.number", .key = "bad"}, .length = 1},
+        {.binding = {.table = "ex.name", .kind = WB_STR}, .length = 1},
+        {.binding = {.table = "ex.name", .kind = WB_STR, .key = "ok", .number = 1}, .length = 1},
+        {.binding = {.table = "ex.name", .kind = UINT8_MAX}, .length = 1},
+    };
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; i++) {
+        calls[2] = bad[i];
+        assert(!wb_validate(&spec, &p, &r));
+    }
+    r.calls = NULL;
+    assert(!wb_validate(&spec, &p, &r));
+    r.calls = calloc(WB_MAX_CALLS, sizeof *r.calls);
+    r.call_text = malloc(5);
+    assert(r.calls && r.call_text);
+    memcpy(r.call_text, "data", 5);
+    r.call_count = WB_MAX_CALLS;
+    for (uint32_t i = 0; i < r.call_count; i++) {
+        r.calls[i] = (wb_call){.handle = r.call_text, .length = 1};
+    }
+    assert(wb_validate(&spec, &p, &r));
+    r.call_count++;
+    assert(!wb_validate(&spec, &p, &r));
+    wb_release(&r);
+    assert(!r.calls && !r.call_text && !r.call_count);
+}
+
 static void check_limits_and_release(void)
 {
     uint8_t *data = calloc(WB_MAX_PAYLOAD, 1);
@@ -153,5 +197,6 @@ int main(void)
     check_ranges();
     check_types();
     check_values();
+    check_child_calls();
     check_limits_and_release();
 }

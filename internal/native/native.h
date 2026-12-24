@@ -25,11 +25,19 @@ typedef struct {
 bool wb_register_fields(wb_context *, const wb_protocol *);
 proto_item *wb_add_value(proto_tree *, packet_info *, tvbuff_t *, wb_handle *,
                          const wb_field *, const wb_item *, const wb_value *);
+typedef union {
+    dissector_handle_t handle;
+    dissector_table_t table;
+} wb_target;
 void wb_register(void);
 void wb_handoff(void);
 int wb_dissect(tvbuff_t *, packet_info *, proto_tree *, void *, void *);
 int wb_run(wb_context *, int32_t, tvbuff_t *, packet_info *, proto_tree *);
-void wb_apply(const wb_context *, const wb_result *, tvbuff_t *, packet_info *, proto_tree *);
+bool wb_check_tables(const wb_registry *);
+bool wb_valid_binding(const wb_binding *);
+bool wb_resolve_calls(const wb_result *, wb_target *);
+void wb_call_children(const wb_result *, const wb_target *, tvbuff_t *, packet_info *, proto_tree *);
+bool wb_apply(const wb_context *, const wb_result *, tvbuff_t *, packet_info *, proto_tree *);
 void wb_diagnostic(const char *context, const char *message);
 
 #endif

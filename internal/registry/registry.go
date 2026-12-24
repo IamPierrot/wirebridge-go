@@ -51,6 +51,7 @@ func cloneSpec(s model.ProtocolSpec) model.ProtocolSpec {
 		s.Fields[i].Values = maps.Clone(s.Fields[i].Values)
 	}
 	s.Bindings = slices.Clone(s.Bindings)
+	s.Tables = slices.Clone(s.Tables)
 	s.Heuristics = slices.Clone(s.Heuristics)
 	return s
 }
@@ -94,6 +95,14 @@ func (b bundle) checkConflicts(s model.ProtocolSpec) error {
 	}
 	bindings := make(map[model.Binding]bool, len(s.Bindings))
 	tables := make(map[string]model.BindingKind)
+	declared := make(map[string]bool, len(s.Tables))
+	for _, t := range s.Tables {
+		if declared[t.Table] {
+			return fmt.Errorf("duplicate table %q", t.Table)
+		}
+		declared[t.Table] = true
+		tables[t.Table] = t.Kind
+	}
 	conflicts := func(v model.Binding) bool {
 		kind, ok := tables[v.Table]
 		return bindings[v] || v.Kind != model.BindingDecodeAs && ok && kind != v.Kind
@@ -108,6 +117,7 @@ func (b bundle) checkConflicts(s model.ProtocolSpec) error {
 		}
 	}
 	count := len(s.Heuristics)
+	tableCount := len(s.Tables)
 	for i := range b {
 		prior := &b[i].spec
 		if s.Name == prior.Name || s.ShortName == prior.ShortName || filters[prior.Filter] {
@@ -116,6 +126,15 @@ func (b bundle) checkConflicts(s model.ProtocolSpec) error {
 		for _, f := range prior.Fields {
 			if filters[f.Filter] {
 				return fmt.Errorf("duplicate filter %q", f.Filter)
+			}
+		}
+		tableCount += len(prior.Tables)
+		if tableCount > model.MaxTables {
+			return errors.New("dissector table limit exceeded")
+		}
+		for _, t := range prior.Tables {
+			if kind, ok := tables[t.Table]; declared[t.Table] || ok && kind != t.Kind {
+				return fmt.Errorf("conflicting table %q", t.Table)
 			}
 		}
 		for _, v := range prior.Bindings {

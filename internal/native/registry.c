@@ -24,6 +24,12 @@ static bool register_spec(wb_context *ctx, const wb_protocol *spec, uint32_t id)
     if (!wb_register_fields(ctx, spec)) {
         return false;
     }
+    for (uint32_t i = 0; i < spec->table_count; i++) {
+        const wb_table *t = &spec->tables[i];
+        register_dissector_table(t->table, t->name, ctx->proto,
+                                 t->kind == WB_UINT ? FT_UINT32 : FT_STRING,
+                                 t->kind == WB_UINT ? BASE_DEC : STRING_CASE_SENSITIVE);
+    }
     ctx->spec = spec;
     return true;
 }
@@ -46,6 +52,11 @@ void wb_register(void)
         registry.count = 0;
         return;
     }
+    if (!wb_check_tables(&registry)) {
+        wb_diagnostic("registration", "invalid or duplicate dissector table");
+        registry.count = 0;
+        return;
+    }
     for (uint32_t i = 0; i < registry.count; i++) {
         const wb_protocol *spec = &registry.protocols[i];
         if (!register_spec(&contexts[i], spec, i)) {
@@ -56,11 +67,10 @@ void wb_register(void)
     register_cleanup_routine(reset_capture);
 }
 
-static bool valid_binding(const wb_binding *b, const char *description)
+bool wb_valid_binding(const wb_binding *b)
 {
     dissector_table_t table = find_dissector_table(b->table);
-    if (!table || (dissector_table_supports_decode_as(table) &&
-                   dissector_table_get_dissector_handle(table, description))) {
+    if (!table) {
         return false;
     }
     if (b->kind == WB_DECODE_AS) {
@@ -100,7 +110,10 @@ static void bind_protocol(wb_context *ctx)
         return;
     }
     for (uint32_t j = 0; j < spec->binding_count; j++) {
-        if (!valid_binding(&spec->bindings[j], spec->short_name)) {
+        const wb_binding *binding = &spec->bindings[j];
+        dissector_table_t table = find_dissector_table(binding->table);
+        if (!wb_valid_binding(binding) || (dissector_table_supports_decode_as(table) &&
+            dissector_table_get_dissector_handle(table, spec->short_name))) {
             wb_diagnostic(spec->bindings[j].table, "invalid table, selector or Decode As registration");
             return;
         }

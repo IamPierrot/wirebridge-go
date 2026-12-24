@@ -70,6 +70,7 @@ func (c *Cache) Dissect(p model.Packet, decode func(model.Packet) (model.Result,
 	if hit := c.lookup(key, id, p); hit != nil {
 		result := hit.result
 		result.Fields = cloneFields(result.Fields, false)
+		result.Calls = slices.Clone(result.Calls)
 		return result, nil
 	}
 	r, err := decode(p)
@@ -81,6 +82,10 @@ func (c *Cache) Dissect(p model.Packet, decode func(model.Packet) (model.Result,
 	size := int(unsafe.Sizeof(entry{})+unsafe.Sizeof(list.Element{})) + len(p.Data) +
 		len(id.src) + len(id.dst) + len(id.stringSelector) + len(p.Layers)*int(unsafe.Sizeof("")) +
 		len(r.Protocol) + len(r.Info) + fieldBytes(r.Fields)
+	size += len(r.Calls) * int(unsafe.Sizeof(model.ChildCall{}))
+	for _, call := range r.Calls {
+		size += len(call.Handle) + len(call.Binding.Table) + len(call.Binding.String)
+	}
 	for _, layer := range p.Layers {
 		size += len(layer)
 	}
@@ -97,6 +102,13 @@ func (c *Cache) Dissect(p model.Packet, decode func(model.Packet) (model.Result,
 		stored.Protocol = strings.Clone(r.Protocol)
 		stored.Info = strings.Clone(r.Info)
 		stored.Fields = cloneFields(r.Fields, true)
+		stored.Calls = slices.Clone(r.Calls)
+		for i := range stored.Calls {
+			call := &stored.Calls[i]
+			call.Handle = strings.Clone(call.Handle)
+			call.Binding.Table = strings.Clone(call.Binding.Table)
+			call.Binding.String = strings.Clone(call.Binding.String)
+		}
 		c.insert(&entry{key, id, slices.Clone(p.Data), layers, stored, size})
 	}
 	return r, nil
