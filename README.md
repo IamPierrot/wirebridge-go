@@ -17,7 +17,16 @@ The Wireshark major and minor versions used to build and load the plugin must ma
 
 ### Install the native library
 
-Download the matching package from [wirebridge-native releases](https://github.com/IamPierrot/wirebridge-native/releases/latest). Each package includes `libwirebridge.so.1`, its headers and `wirebridge.pc`. Run the command for your system in the download directory:
+#### Option 1: Download a package from GitHub Releases
+
+Choose the [WireBridge Native v1.0.0](https://github.com/IamPierrot/wirebridge-native/releases/tag/v1.0.0) package that matches your system. Each includes `libwirebridge.so.1`, its headers and `wirebridge.pc`. No CMake build is needed.
+
+| Distribution | Wireshark | Download |
+| --- | --- | --- |
+| Debian 13 (amd64) | 4.4.x | [Debian package (.deb)](https://github.com/IamPierrot/wirebridge-native/releases/download/v1.0.0/wirebridge_1.0.0-1_debian13-ws4.4_amd64.deb) |
+| Arch Linux (x86_64) | 5.0.x | [Arch package (.pkg.tar.zst)](https://github.com/IamPierrot/wirebridge-native/releases/download/v1.0.0/wirebridge-1.0.0-1-x86_64.pkg.tar.zst) |
+
+Run the command for your system in the download directory:
 
 ```sh
 # Debian 13 (amd64)
@@ -30,14 +39,12 @@ sudo pacman -U ./wirebridge-*-x86_64.pkg.tar.zst
 
 Check that `pkg-config --modversion wirebridge` prints a version. If you're upgrading from `v0.1.0-beta.1`, install this dependency before rebuilding your plugin. The beta bundled the C sources.
 
-<details>
-<summary>Build from source if there's no package for your Wireshark version</summary>
+#### Option 2: Install the native library from source
 
-Install CMake 3.21+ and the Wireshark development files (`libwireshark-dev` on Debian or `wireshark-cli` on Arch).
+If no package matches your system, install CMake 3.21+ and the Wireshark development files (`libwireshark-dev` on Debian or `wireshark-cli` on Arch). Download and extract the [v1.0.0 source archive](https://github.com/IamPierrot/wirebridge-native/archive/refs/tags/v1.0.0.tar.gz), then run:
 
 ```sh
-git clone --branch v1.0.0 https://github.com/IamPierrot/wirebridge-native.git
-cd wirebridge-native
+cd wirebridge-native-1.0.0
 cmake -S . -B build -DCMAKE_INSTALL_PREFIX="$HOME/.local" -DCMAKE_INSTALL_LIBDIR=lib
 cmake --build build
 cmake --install build
@@ -48,8 +55,6 @@ cd ..
 ```
 
 `go get` doesn't fetch submodules. Install the library once per machine. Keep `PKG_CONFIG_PATH` set when building and `LD_LIBRARY_PATH` set when starting Wireshark or TShark unless you installed to system search paths. Only the plugin belongs in `epan/`. Rebuild both after changing Wireshark major or minor versions.
-
-</details>
 
 ### 1. Create a project
 
