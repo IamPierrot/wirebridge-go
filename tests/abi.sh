@@ -12,8 +12,9 @@ for example in minimal external-consumer; do
         grep -E " [TRD] $symbol$" "$work/symbols"
     done
     readelf -d "$plugin" > "$work/dynamic"
-    grep -E 'NEEDED.*libwireshark\.' "$work/dynamic"
+    grep -E 'NEEDED.*libwirebridge\.so\.1\]' "$work/dynamic"
     ldd "$plugin" > "$work/libs"
+    grep 'libwireshark\.' "$work/libs"
     grep 'libwsutil\.' "$work/libs"
     if grep -E 'libzmq|not found' "$work/libs"; then exit 1; fi
 done

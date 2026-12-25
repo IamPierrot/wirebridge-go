@@ -13,8 +13,8 @@ From the module root with the SDK build prerequisites installed:
 
 ```sh
 tests/bench/run.sh
-tests/native/run.sh
-CC=clang tests/native/run.sh
+sh native/tests/sanitize.sh
+CC=clang sh native/tests/sanitize.sh
 ```
 
 The benchmark runs five 200 ms samples per implementation with `GOMAXPROCS=1` (Go's `-cpu 1`, not CPU affinity). The `wbbench` tag keeps benchmark helpers out of normal builds. Both loops start in C with the same prepared packet: `2a 01020304 0102030405060708` (13 bytes, UDP destination 9000, no addresses or layers). Both produce `MMT`, `Type: 42` and three fields: type at offset 0, connection ID at 1 and packet number at 5, with widths 1, 4 and 8. Setup checks the batches against each other before timing.

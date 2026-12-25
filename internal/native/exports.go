@@ -1,7 +1,7 @@
 package native
 
 /*
-#include "bridge.h"
+#include <wirebridge/bridge.h>
 */
 import "C"
 

@@ -6,7 +6,9 @@ EPAN registration → freeze + setup → C descriptors → handoff
 packet → C snapshot → Go callback → C batch → EPAN tree and columns
 ```
 
-`internal/native` is the only CGO package. `plugin_register` attaches EPAN callbacks; it never calls `main` or manipulates Go startup. Only `go_adapter.c` includes `_cgo_export.h`. The loader checks `plugin_want_major` and `plugin_want_minor` from the build headers. The SDK's `plugin_version` and private `WB_ABI_VERSION` are independent of those numbers.
+`internal/native` is the only CGO package. It uses `pkg-config` to link the installed `libwirebridge.so.1`. The `native` submodule pins the C source; Go module downloads use the installed headers, not a checkout-relative path.
+
+The plugin exports Wireshark's entry points through `wirebridge/go_adapter.h`, which includes `_cgo_export.h`. `plugin_register` attaches a `wb_runtime` callback table, not `main`. The library keeps each plugin's protocol indexes, heuristic routes and callbacks separate. The loader checks `plugin_want_major` and `plugin_want_minor` from the build headers. `plugin_version` and `WB_ABI_VERSION` are independent of those numbers.
 
 | Data | Owner and lifetime | Release |
 | --- | --- | --- |

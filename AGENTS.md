@@ -15,9 +15,9 @@ The Go SDK builds a native plugin for Linux amd64 with Wireshark 5.0. Use `examp
 
 ## 3. Runtime/Tooling Preferences
 
-Target Linux ELF amd64 first. Use Go, CGO, GCC or Clang with C23 support, `pkg-config`, GLib, Wireshark development headers, libwireshark, libwsutil and TShark. Verify the compiler dialect (`gnu23` or `gnu2x`) and use `#cgo pkg-config: wireshark`. Derive ABI versions from headers matching the host major.minor. Use public EPAN APIs; never hardcode paths or versions.
+Target Linux ELF amd64 first. Use Go, CGO, GCC or Clang with C23 support, `pkg-config`, GLib, Wireshark development headers, libwireshark, libwsutil and TShark. CGO uses `#cgo pkg-config: wirebridge`. Build and install `libwirebridge` with CMake as described in `README.md`. Derive ABI versions from headers matching the host major.minor. Use public EPAN APIs; never hardcode paths or versions.
 
-Prefer the Go standard library. Consumers need no C, Lua, code generation, Make, CMake or Python. A future Python adapter must reuse the C core in a separate build.
+Prefer the Go standard library. Once the native dependency is installed, consumers write and build Go only. A future Python adapter must reuse the C core in a separate build.
 
 ## 4. Architecture & Data Flow
 
@@ -30,10 +30,10 @@ Prefer the Go standard library. Consumers need no C, Lua, code generation, Make,
 | Path | Responsibility |
 | --- | --- |
 | `internal/model/`, `internal/registry/`, `internal/cache/` | Pure Go types, validation and dispatch, optional bounded cache. Test without Wireshark headers. |
-| `internal/native/` | Sole CGO package. Keep all Go-build C sources directly here beside `bridge.go`. `bridge.h` defines the private ABI. Only `go_adapter.c` includes `_cgo_export.h`. |
-| `internal/native/plugin.c`, `registry.c`, `packet.c`, `tree.c`, `validate.c` | C23 exports, registration and resets, snapshots, batch application and validation. |
+| `internal/native/` | Go bindings only. Include the installed `wirebridge/` headers; never copy C sources here. |
+| `native/` | Git submodule of `wirebridge-native`. Change C in that repository first, then update the pin. `include/wirebridge/bridge.h` defines the ABI; `src/` implements EPAN integration. |
 | `examples/minimal/`, `examples/external-consumer/` | In-module plugin and independent Go-only consumer with its own `go.mod`. |
-| `tests/gen/`, `testdata/`, `tests/integration/`, `tests/native/` | Deterministic capture generator, fixtures, TShark assertions and native memory checks. |
+| `tests/gen/`, `testdata/`, `tests/integration/`, `native/tests/` | Deterministic capture generator, fixtures, TShark assertions and native memory checks. |
 
 ## 6. Development Commands
 
@@ -55,7 +55,8 @@ go vet ./...
 go test ./...
 go test -race ./internal/model ./internal/cache ./internal/registry
 sh tests/abi.sh
-sh tests/native/run.sh
+ctest --test-dir native/build --output-on-failure
+sh native/tests/sanitize.sh
 go test -tags=integration -count=1 ./tests/integration
 ```
 

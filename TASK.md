@@ -225,10 +225,10 @@ func main() {}
 
 ## 4. Native ABI and One-Command Build (P0)
 
-- [x] Create internal/native/bridge.go with import "C", #cgo pkg-config: wireshark, and C23 flags compatible with the chosen compiler.
-- [x] Create internal/native/plugin.c using target headers/export macros. Define plugin_register, version variables, and plugin_describe when appropriate for the target.
+- [x] Link internal/native/bridge.go with `#cgo pkg-config: wirebridge`. CMake resolves Wireshark and builds the shared C23 library.
+- [x] Export plugin_register, version variables and plugin_describe through native/include/wirebridge/plugin.h.
 - [x] Export the correct symbol names and register a static proto_plugin or the target's required entry structure. Separate the C registration and handoff callbacks.
-- [x] Ensure C objects are linked into the c-shared ELF; use a link anchor if the linker removes symbols. internal/native/go_adapter.c uses the generated _cgo_export.h, not a manually copied header.
+- [x] Ensure the c-shared ELF links libwirebridge. native/include/wirebridge/go_adapter.h uses the generated _cgo_export.h.
 - [x] Verify Go runtime initialization sequencing: C plugin_register connects the lifecycle only. During the registration phase, invoke an exported Go initialization function to obtain registered descriptors after setup. Do not call main or start a subprocess.
 - [x] Implement a C -> Go -> C proof of concept with one protocol and UDP port 9000. The native protocol tree and columns must appear in Wireshark.
 - [x] Create a minimal example. Test from an external consumer module using go get or go mod replace against the local module; the consumer must have no .c files and must not run Make/CMake.
@@ -247,7 +247,7 @@ func main() {}
 ## 5. Registration Registry and Private Runtime ABI (P0/P1)
 
 - [x] Implement a typed Go registry in internal/registry with validation, deep copying, deterministic iteration, freeze, optional setup, and diagnostics. Do not hold Go locks while invoking user callbacks.
-- [x] Define private C-compatible structures in internal/native/bridge.h: fixed-width types/enums/status, pointer+length strings/buffers, protocol/field/binding descriptors, stable registration IDs, and result batches.
+- [x] Define the C ABI in native/include/wirebridge/bridge.h: fixed-width types, enums, status, protocol/field/binding descriptors, stable registration IDs and result batches.
 - [x] Define an ownership table in docs/architecture.md: C-owned, Go-owned, and borrowed structures; allocator/free pairing, lifetime, and cleanup.
 - [x] Snapshot all registration descriptors into C-owned memory before EPAN registration. Registered metadata must remain alive for the lifetime required by Wireshark.
 - [x] Implement FieldID -> hf_id/ett_id mapping, initialize registry slots, and validate uniqueness/allocation. Failed registration must not leave a partially configured binding.
@@ -335,7 +335,7 @@ Start only after Gate D. Prioritize features needed by actual dissectors; do not
 ## 11. Embedded Python Backend (P3, Separate Release)
 
 - [ ] After the Go SDK, design a native .so that loads trusted user .py files directly, embedding CPython inside the Wireshark process instead of using a Python subprocess or ZMQ.
-- [ ] Separate the reusable C core and runtime adapter function table/schema. The Go adapter must retain its existing Go-tool build workflow.
+- [x] Separate the reusable C core and runtime adapter function table/schema. After installing the C library, Go consumers still use `go build -buildmode=c-shared`. See `native/tests/dissect.sh` and `tests/abi.sh`.
 - [ ] Create a Python-only plugin build (C23 with CPython embedding headers/library, using python3-config --embed or pkg-config as appropriate). Building Python support must not require Go.
 - [ ] Initialize the interpreter at the correct lifecycle stage using PyConfig/Py_InitializeFromConfig. Control the module search path; load only explicitly configured scripts from trusted sources. Never execute scripts from a capture or an arbitrary working directory.
 - [ ] Implement a Python SDK with equivalent ProtocolSpec/FieldSpec/Packet/Result/Binding/heuristic/cache semantics. Map objects into C-owned descriptors/result batches; convert Python exceptions to diagnostics and manage reference counts, the GIL, and thread state.
