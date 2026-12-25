@@ -15,10 +15,11 @@ jobs:
       CC: ${{ matrix.cc }}
     steps:
       - name: Install build and host tools
-        run: pacman -Syu --noconfirm --needed git go clang wireshark-cli lua
+        run: pacman -Syu --noconfirm --needed git go clang cmake wireshark-cli lua
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          submodules: true
       - name: Check ABI and run as an unprivileged plugin user
         shell: bash
         run: |
@@ -28,11 +29,19 @@ jobs:
           useradd -m tester
           chown -R tester "$GITHUB_WORKSPACE"
           runuser -u tester -- env CC="$CC" bash -euc '
+            cmake -S native -B "$HOME/build" -DCMAKE_INSTALL_PREFIX="$HOME/.local" -DCMAKE_INSTALL_LIBDIR=lib
+            cmake --build "$HOME/build"
+            ctest --test-dir "$HOME/build" --output-on-failure
+            sh native/tests/sanitize.sh
+            cmake --install "$HOME/build"
+            export PKG_CONFIG_PATH="$HOME/.local/lib/pkgconfig"
+            export LD_LIBRARY_PATH="$HOME/.local/lib"
+            go build -buildmode=c-shared -o "$HOME/multi.so" ./examples/multi
+            sh native/tests/dissect.sh "$HOME/build/sample.so" "$HOME/multi.so"
             test -z "$(gofmt -l .)"
             go vet ./...
             go test ./...
             go test -race ./internal/model ./internal/registry ./internal/cache
             sh tests/abi.sh
-            sh tests/native/run.sh
             go test -tags=integration -count=1 ./tests/integration
           '

@@ -2,10 +2,10 @@
 package native
 
 /*
-#cgo pkg-config: wireshark
+#cgo pkg-config: wirebridge
 #cgo CFLAGS: -std=gnu23 -fvisibility=hidden
 #include <stdlib.h>
-#include "bridge.h"
+#include <wirebridge/go_adapter.h>
 */
 import "C"
 
